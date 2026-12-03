@@ -61,6 +61,15 @@ export const isProhibitedCategory = (category: FrontContext["category"]) => Obje
 
 export type FrontOrientation = "vertical" | "horizontal";
 
+// RDC 429, art. 20, §§ 5º e 6º. A dispensa depende de uma condição
+// confirmada na embalagem real; composição e demais regras continuam válidas.
+export function applyMultipleExemption(decision: FrontDecision, scope: "outer" | "unit", confirmed: boolean): FrontDecision {
+    if (!confirmed || decision.status !== "obrigatoria") return decision;
+    return { ...decision, status: "opcional", reason: scope === "outer"
+        ? "A declaração externa não é obrigatória quando todas as lupas aplicáveis nas unidades podem ser lidas sem abrir a embalagem (art. 20, § 5º)."
+        : "A declaração na unidade não é obrigatória quando ela não pode ser ofertada separadamente e sua lupa consta na embalagem múltipla (art. 20, § 6º)." };
+}
+
 // The published Anvisa artwork has 19.0895 pt text at its original scale.
 // The outer dimensions correspond to the vector assets generated from that artwork.
 export function frontArtwork(decision: FrontDecision, orientation: FrontOrientation) {

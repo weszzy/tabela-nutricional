@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyFrontLabel, conditionalCategories, criticalNutrients, emptyFrontContext, frontArtwork, prohibitedCategories, type FrontContext, type FrontCategory } from "./front-label";
+import { applyMultipleExemption, classifyFrontLabel, conditionalCategories, criticalNutrients, emptyFrontContext, frontArtwork, prohibitedCategories, type FrontContext, type FrontCategory } from "./front-label";
 import { readFileSync } from "node:fs";
 import type { NutriFormData } from "./schema";
 
@@ -47,6 +47,17 @@ describe("IN 75, Anexos XV e XVIII", () => {
 
 describe("RDC 429, arts. 18–20 e Anexo XVI", () => {
     const high = { ...data, acucaresAdicionados: 5, gordurasSaturadas: 2, sodio: 200 };
+    it("aplica as dispensas do art. 20 apenas com confirmação, sem alterar a composição ou decisão pendente", () => {
+        const required = classifyFrontLabel(high, context);
+        for (const scope of ["outer", "unit"] as const) {
+            expect(applyMultipleExemption(required, scope, false)).toEqual(required);
+            expect(applyMultipleExemption(required, scope, true)).toMatchObject({ status: "opcional", nutrients: required.nutrients, panelArea: 100, targetArea: required.targetArea });
+            for (const changes of [{ category: "" }, { category: "milk" }] as const) {
+                const unchanged = classifyFrontLabel(high, { ...context, ...changes });
+                expect(applyMultipleExemption(unchanged, scope, true)).toEqual(unchanged);
+            }
+        }
+    });
     it("mantém indeterminação para informações ausentes e casos especiais", () => {
         for (const changes of [{ category: "" }, { packaging: "" }, { packaging: "multiple" }, { preparation: "" }, { preparation: "requiresPreparation" }, { panelArea: null }, { panelArea: 0 } ] as const) {
             expect(classifyFrontLabel(high, { ...context, ...changes }).status).toBe("indeterminada");

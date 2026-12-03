@@ -20,6 +20,7 @@ test("modelo agregado mantém valores independentes e exporta no mobile", async 
     await expect(svg).toBeDisabled();
     await name.fill("Bolo");
     await page.getByLabel("Valor Energético (kcal)", { exact: true }).fill("200");
+    await page.getByLabel("Sódio (mg)", { exact: true }).fill("150");
     await add.click();
     const table = page.locator("#tabela-export");
     await expect(table).toHaveAttribute("data-layout", "aggregate");
@@ -39,6 +40,51 @@ test("modelo agregado mantém valores independentes e exporta no mobile", async 
         else expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
         await download.saveAs(testInfo.outputPath(`aggregate.${format.toLowerCase()}`));
     }
+    await page.getByLabel("Forma de comercialização da embalagem externa").selectOption("retail");
+    await page.getByLabel("Área do painel principal externo (cm²)").fill("100");
+    for (const product of ["Biscoito", "Bolo"]) {
+        const region = page.getByRole("region", { name: `Avaliação frontal de ${product}` });
+        await region.getByLabel("Categoria do alimento").selectOption("general");
+        await region.getByLabel("Forma de comercialização da unidade").selectOption("retail");
+        await region.getByLabel("Forma de consumo").selectOption("asSold");
+        await region.getByLabel("Área do painel principal da unidade (cm²)").fill("100");
+    }
+    const biscuit = page.getByRole("region", { name: "Avaliação frontal de Biscoito" });
+    await expect(biscuit.getByText("Dispensada por composição", { exact: true })).toHaveCount(2);
+    const cake = page.getByRole("region", { name: "Avaliação frontal de Bolo" });
+    const unit = cake.getByRole("region", { name: "Lupa na unidade" });
+    const outer = cake.getByRole("region", { name: "Lupa na embalagem externa" });
+    await expect(unit.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await expect(outer.getByText("Obrigatória", { exact: true })).toBeVisible();
+    const unitExemption = cake.getByRole("checkbox", { name: /esta unidade não pode/ });
+    const outerExemption = page.getByRole("checkbox", { name: /todas as lupas aplicáveis/ });
+    const outerArea = page.getByLabel("Área do painel principal externo (cm²)");
+    await outerArea.fill("");
+    await expect(unitExemption).toBeDisabled();
+    await expect(unit.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await outerArea.fill("100");
+    await unitExemption.check();
+    await expect(unit.getByText("Opcional", { exact: true })).toBeVisible();
+    await expect(outer.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await outerExemption.check();
+    await expect(unit.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await expect(outer.getByText("Opcional", { exact: true })).toBeVisible();
+    await outerExemption.uncheck();
+    await expect(unitExemption).not.toBeChecked();
+    await expect(unit.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await expect(outer.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await cake.getByLabel("Área do painel principal da unidade (cm²)").fill("");
+    await outerExemption.check();
+    await expect(outer.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await cake.getByLabel("Área do painel principal da unidade (cm²)").fill("100");
+    await expect(outer.getByText("Opcional", { exact: true })).toBeVisible();
+    const [download] = await Promise.all([page.waitForEvent("download"), outer.getByRole("button", { name: "Baixar lupa SVG" }).click()]);
+    expect(download.suggestedFilename()).toBe("rotulagem-frontal-externa-Bolo-vertical.svg");
+    const externalSvg = await readFile(await download.path(), "utf8");
+    expect(externalSvg).toContain(">Bolo</text>");
+    expect(externalSvg).toMatch(/width="[\d.]+mm" height="[\d.]+mm"/);
+    await download.saveAs(testInfo.outputPath("aggregate-frontal-externa.svg"));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test("bloqueia dados incompletos e inválidos e exporta arquivos válidos", async ({ page }, testInfo) => {

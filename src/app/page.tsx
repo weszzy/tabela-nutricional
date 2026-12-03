@@ -13,7 +13,7 @@ import { nutriSchema, NutriFormData, NutriFormInput } from "@/lib/schema";
 import { aggregateProduct, canUseAggregate, canUseLayout, layouts, prepareLabelData, type AggregateProduct, type LabelLayout } from "@/lib/label-layout";
 import { DEFAULT_PRINT_SETTINGS, PRINT_DENSITIES, measureLabel, parsePrintDimension, rasterSize, resolvePrintGeometry, type CssSize, type PrintDpi, type PrintGeometry } from "@/lib/print-geometry";
 import { AggregateNutritionalTable, NutritionalTable } from "@/components/NutritionalTable";
-import { FrontLabel } from "@/components/FrontLabel";
+import { FrontLabel, MultipleFrontLabel } from "@/components/FrontLabel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
@@ -313,11 +313,11 @@ export default function Home() {
                     {editingProduct !== null && <Button type="button" variant="ghost" onClick={() => { setEditingProduct(null); setAggregateName(""); }} className="w-full">Cancelar edição</Button>}
                     {aggregateItems.length > 0 && <ul className="space-y-2">{aggregateItems.map(item => <li key={item.name} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm"><span className="min-w-0 break-words">{item.name}</span><div className="flex gap-1"><Button type="button" size="sm" variant="ghost" aria-label={`Editar ${item.name}`} disabled={editingProduct !== null} onClick={() => { form.reset(item.data); setAggregateName(item.name); setEditingProduct(item.name); }}>Editar</Button><Button type="button" size="sm" variant="ghost" aria-label={`Remover ${item.name}`} disabled={editingProduct !== null} onClick={() => setAggregateItems(previous => previous.filter(product => product.name !== item.name))}>Remover</Button></div></li>)}</ul>}
                     <p role="status" className="text-xs text-slate-600">{aggregateItems.length} alimento(s) adicionado(s). Adicione pelo menos dois para gerar a tabela agregada.</p>
-                    <p className="text-xs text-slate-600">Para consumo conjunto ou unidades idênticas, utilize uma tabela com a composição e porção aplicáveis. A rotulagem frontal da embalagem múltipla exige avaliação das unidades, identificação dos alimentos e área do painel (art. 20).</p>
+                    <p className="text-xs text-slate-600">Para consumo conjunto ou unidades idênticas, utilize uma tabela com a composição e porção aplicáveis. Ao alterar os alimentos da tabela agregada, a avaliação frontal deve ser refeita.</p>
                   </>}
                 </CardContent>
               </Card>
-              {!aggregateMode && <FrontLabel data={parsed.success ? parsed.data : null} />}
+              {aggregateMode ? <MultipleFrontLabel key={JSON.stringify(aggregateItems)} products={aggregateItems} /> : <FrontLabel data={parsed.success ? parsed.data : null} />}
             </fieldset>
 
             {/* --- PREVIEW & AÇÕES */}
