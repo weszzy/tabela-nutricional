@@ -96,3 +96,62 @@ test("bloqueia dados incompletos e inválidos e exporta arquivos válidos", asyn
     await table.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("mobile.png") });
 });
+
+test("classifica e exporta lupa vetorial apenas quando aplicável", async ({ page }, testInfo) => {
+    await page.goto("/");
+    const values = {
+        "Quantidade": "100", "Porções/Emb.": "4", "Medida Caseira (Texto)": "1 unidade",
+        "Valor Energético (kcal)": "300", "Carboidratos (g)": "30", "Açúcares Totais (g)": "20",
+        "Açúcares Adic. (g)": "15", "Fibras Alimentares (g)": "0", "Proteínas (g)": "1",
+        "Gorduras Totais (g)": "10", "Gorduras Saturadas (g)": "6", "Gorduras Trans (g)": "0", "Sódio (mg)": "600",
+    };
+    for (const [label, value] of Object.entries(values)) await page.getByLabel(label, { exact: true }).fill(value);
+    const svgButton = page.getByRole("button", { name: "Baixar lupa SVG" });
+    await expect(page.getByText("Avaliação pendente", { exact: true })).toBeVisible();
+    await expect(svgButton).toHaveCount(0);
+    await page.getByLabel("Categoria do alimento").selectOption("general");
+    await page.getByLabel("Forma de comercialização").selectOption("retail");
+    await page.getByLabel("Forma de consumo").selectOption("asSold");
+    await page.getByLabel("Área do painel principal (cm²)").fill("150");
+    await expect(page.getByText("Obrigatória", { exact: true })).toBeVisible();
+    const art = page.getByRole("img", { name: /^Alto em/ });
+    await expect(art).toHaveAttribute("src", "/front-label/7-vertical.svg");
+    await expect(art).toBeVisible();
+    expect(await art.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await page.getByLabel("Orientação da lupa").selectOption("horizontal");
+    await expect(art).toHaveAttribute("src", "/front-label/7-horizontal.svg");
+    const [download] = await Promise.all([page.waitForEvent("download"), svgButton.click()]);
+    const svg = await readFile(await download.path(), "utf8");
+    expect(svg).toMatch(/width="[\d.]+mm"/);
+    expect(svg).toMatch(/height="[\d.]+mm"/);
+    expect(svg).toContain("<path");
+    await download.saveAs(testInfo.outputPath("lupa.svg"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await art.scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: testInfo.outputPath("lupa-mobile.png") });
+    await page.getByLabel("Área do painel principal (cm²)").fill("34,9");
+    await expect(page.getByText("Opcional", { exact: true })).toBeVisible();
+    await page.getByLabel("Categoria do alimento").selectOption("salt");
+    await expect(page.getByText("Vedada", { exact: true })).toBeVisible();
+    await expect(svgButton).toHaveCount(0);
+    await page.getByLabel("Categoria do alimento").selectOption("general");
+    await page.getByLabel("Forma de consumo").selectOption("requiresPreparation");
+    await expect(page.getByText("Avaliação pendente", { exact: true })).toBeVisible();
+    await expect(svgButton).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Baixar PNG" })).toBeEnabled();
+    await page.getByLabel("Área do painel principal (cm²)").fill("150");
+    await page.getByLabel("Base da composição preparada").selectOption("ml");
+    await page.getByLabel("Açúcar adicionado no preparado (g)").fill("7,5");
+    await page.getByLabel("Gordura saturada no preparado (g)").fill("0");
+    await page.getByLabel("Sódio no preparado (mg)").fill("300");
+    await expect(page.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await expect(art).toHaveAttribute("src", "/front-label/5-horizontal.svg");
+    await page.getByLabel("Área do painel principal (cm²)").fill("0,1");
+    await expect(svgButton).toBeDisabled();
+    await page.getByLabel("Base da composição preparada").selectOption("g");
+    await expect(page.getByText("Avaliação pendente", { exact: true })).toBeVisible();
+    await page.getByLabel("Categoria do alimento").selectOption("bottledWater");
+    await expect(page.getByText("Não aplicável", { exact: true })).toBeVisible();
+    await expect(svgButton).toHaveCount(0);
+});

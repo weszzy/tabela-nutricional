@@ -7,7 +7,7 @@
 ![Tailwind](https://img.shields.io/badge/TailwindCSS-4-blueviolet)
 [![wakatime](https://wakatime.com/badge/user/bdeb95f3-d0ba-450e-bb85-f5c3aa2006a7/project/171cc631-0b8b-4979-8880-4d125c3bb065.svg)](https://wakatime.com/badge/user/bdeb95f3-d0ba-450e-bb85-f5c3aa2006a7/project/171cc631-0b8b-4979-8880-4d125c3bb065)
 
-Aplicação web gratuita em desenvolvimento para cálculo e revisão de tabelas nutricionais, voltada a pequenos produtores e indústrias alimentícias. O perfil atual cobre os nutrientes obrigatórios de alimentos em geral; enquadramento, modelos e validação física seguem no roadmap.
+Aplicação web gratuita em desenvolvimento para cálculo e revisão de tabelas nutricionais, voltada a pequenos produtores e indústrias alimentícias. O perfil atual cobre os nutrientes obrigatórios de alimentos em geral e a avaliação de rotulagem frontal de produtos individuais.
 
 
 
@@ -19,7 +19,9 @@ Aplicação web gratuita em desenvolvimento para cálculo e revisão de tabelas 
 - Geração automática da coluna 100 g / 100 ml a partir da porção informada.
 - Preview em tempo real enquanto o usuário preenche os dados.
 - Exportação da tabela em PNG e PDF para revisão.
-- Modelos vertical e linear em desenvolvimento; elegibilidade e dimensões ainda não homologadas.
+- Cinco modelos de tabela (vertical, horizontal, vertical quebrado, horizontal quebrado e linear quando elegível), com validação física pendente.
+- Avaliação frontal conforme RDC 429/2020, arts. 18–22, e IN 75/2020, Anexos XV–XVIII: limites por 100 g/ml, exceções, preparo e área do painel. Embalagens múltiplas exigem avaliação específica.
+- Exportação SVG da lupa frontal nas sete combinações de nutrientes, em duas orientações, com dimensões calculadas para revisão técnica.
 
 ## Estrutura principal do projeto
 - `src/app` — rotas e páginas (App Router). Veja `src/app/page.tsx` para a UI principal e export handlers.
@@ -30,6 +32,7 @@ Aplicação web gratuita em desenvolvimento para cálculo e revisão de tabelas 
 exportação é feita inteiramente no cliente, utilizando:
 - html-to-image para geração do PNG
 - jspdf para geração do PDF
+- SVG vetorial da lupa, a partir dos modelos publicados pela [Anvisa](https://www.gov.br/anvisa/pt-br/assuntos/alimentos/rotulagem/rotulagem-nutricional/). A geração dos arquivos em `public/front-label` é reproduzível com `python scripts/build-front-label-assets.py caminho/para/anexo-xvii.pdf` e PyMuPDF 2.2. O script confere o SHA-256 do PDF de origem.
 
 ```bash
 ⚠️ Importante: O componente exportável deve manter o id="tabela-export", conforme implementado em src/components/NutritionalTable.tsx. Alterar esse identificador quebrará a exportação.

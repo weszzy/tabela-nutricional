@@ -12,6 +12,7 @@ import { useExport } from "@/hooks/useExport";
 import { nutriSchema, NutriFormData, NutriFormInput } from "@/lib/schema";
 import { canUseLayout, layouts, prepareLabelData, type LabelLayout } from "@/lib/label-layout";
 import { NutritionalTable } from "@/components/NutritionalTable";
+import { FrontLabel } from "@/components/FrontLabel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
@@ -212,6 +213,7 @@ export default function Home() {
                   </div>
                 </CardContent>
               </Card>
+              <FrontLabel data={parsed.success ? parsed.data : null} />
             </fieldset>
 
             {/* --- PREVIEW & AÇÕES */}
@@ -238,7 +240,7 @@ export default function Home() {
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base font-semibold text-slate-800">Exportar Arquivo</CardTitle>
-                  <CardDescription>Arquivos para revisão. Confira dimensões e legibilidade antes de imprimir.</CardDescription>
+                  <CardDescription>Exporta somente a tabela nutricional. A lupa frontal, quando aplicável, tem exportação separada. Confira dimensões e legibilidade antes de imprimir.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 gap-3">
                   <Button

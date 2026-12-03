@@ -39,6 +39,15 @@ function comparar(a: Fracao, b: Fracao): bigint {
     return a.numerador * b.denominador - b.numerador * a.denominador;
 }
 
+// Compara a composição bruta por 100 g/ml sem usar a declaração arredondada.
+export function atingeLimitePor100(valor: number, porcao: number, limite: number): boolean | null {
+    const v = decimal(valor);
+    const p = decimal(porcao);
+    const l = decimal(limite);
+    if (!v || !p || !l || p.numerador === BigInt(0)) return null;
+    return comparar({ numerador: v.numerador * inteiro(100) * p.denominador, denominador: v.denominador * p.numerador }, l) >= BigInt(0);
+}
+
 function arredondar(valor: Fracao, casas: number): bigint {
     const escalado = valor.numerador * potencia10(casas);
     const quociente = escalado / valor.denominador;
