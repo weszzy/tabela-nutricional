@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Gerador de Tabela Nutricional ANVISA | Gratuito e Online",
-  description: "Crie tabelas nutricionais conforme RDC 429/2020 e IN 75/2020 da ANVISA. Exportação em PNG e PDF. Ferramenta gratuita para produtores artesanais e indústrias alimentícias.",
+  description: "Calcule e exporte tabelas nutricionais para revisão com base na RDC 429/2020 e na IN 75/2020. Ferramenta gratuita em desenvolvimento.",
   keywords: [
     "tabela nutricional",
     "ANVISA",
@@ -33,13 +33,13 @@ export const metadata: Metadata = {
     type: "website",
     locale: "pt_BR",
     title: "Gerador de Tabela Nutricional ANVISA",
-    description: "Ferramenta gratuita para criar tabelas nutricionais conforme padrão ANVISA",
+    description: "Ferramenta gratuita para cálculo e revisão de tabelas nutricionais",
     siteName: "Tabela Nutricional ANVISA",
   },
   twitter: {
     card: "summary_large_image",
     title: "Gerador de Tabela Nutricional ANVISA",
-    description: "Crie tabelas nutricionais conforme RDC 429/2020",
+    description: "Calcule tabelas nutricionais com base na RDC 429/2020",
   },
   robots: {
     index: true,
