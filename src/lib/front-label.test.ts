@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMultipleExemption, classifyFrontLabel, conditionalCategories, criticalNutrients, emptyFrontContext, frontArtwork, prohibitedCategories, type FrontContext, type FrontCategory } from "./front-label";
+import { applyMultipleExemption, classifyFrontLabel, conditionalCategories, criticalNutrients, emptyFrontContext, frontArtwork, frontPanelArrangement, prohibitedCategories, type FrontContext, type FrontCategory } from "./front-label";
 import { readFileSync } from "node:fs";
 import type { NutriFormData } from "./schema";
 
@@ -10,6 +10,25 @@ const data: NutriFormData = {
 };
 
 const context: FrontContext = { ...emptyFrontContext, category: "general", packaging: "retail", preparation: "asSold", panelArea: 100 };
+
+describe("encaixe simultâneo de lupas identificadas", () => {
+    const sizes = [{ widthMm: 30, heightMm: 20 }, { widthMm: 35, heightMm: 25 }];
+    it("verifica as duas disposições sem sobreposição", () => {
+        expect(frontPanelArrangement(sizes, 65, 25, 100)).toEqual({
+            row: { widthMm: 65, heightMm: 25 }, column: { widthMm: 35, heightMm: 45 },
+            fitsRow: true, fitsColumn: false,
+        });
+        expect(frontPanelArrangement(sizes, 35, 45, 100)).toMatchObject({ fitsRow: false, fitsColumn: true });
+        expect(frontPanelArrangement(sizes, 40, 35, 100)).toMatchObject({ fitsRow: false, fitsColumn: false });
+    });
+    it("rejeita dimensões inválidas ou incompatíveis com metade do painel", () => {
+        expect(frontPanelArrangement(sizes, 100, 51, 100)).toBeNull();
+        expect(frontPanelArrangement(sizes, 0, 40, 100)).toBeNull();
+        expect(frontPanelArrangement(sizes, 40, Infinity, 100)).toBeNull();
+        expect(frontPanelArrangement([{ widthMm: NaN, heightMm: 5 }], 40, 40, 100)).toBeNull();
+        expect(frontPanelArrangement([], 40, 40, 100)).toBeNull();
+    });
+});
 
 describe("IN 75, Anexos XV e XVIII", () => {
     it.each([

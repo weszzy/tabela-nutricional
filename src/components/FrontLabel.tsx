@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { applyMultipleExemption, classifyFrontLabel, conditionalCategories, criticalLabels, criticalNutrients, emptyFrontContext, frontArtwork, isConditionalCategory, prohibitedCategories, type FrontContext, type FrontDecision, type FrontOrientation, type PreparedComposition } from "@/lib/front-label";
+import { applyMultipleExemption, classifyFrontLabel, conditionalCategories, criticalLabels, criticalNutrients, emptyFrontContext, frontArtwork, frontPanelArrangement, isConditionalCategory, prohibitedCategories, type FrontArtworkSize, type FrontContext, type FrontDecision, type FrontOrientation, type PreparedComposition } from "@/lib/front-label";
 import type { NutriFormData } from "@/lib/schema";
 import type { AggregateProduct } from "@/lib/label-layout";
 
@@ -15,14 +15,17 @@ const format = (value: number) => value.toLocaleString("pt-BR", { maximumFractio
 const emptyPreparedValues = { acucaresAdicionados: "", gordurasSaturadas: "", sodio: "" };
 const parseDecimal = (value: string) => /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.replace(",", ".")) : null;
 
-function identifyOuterArtwork(svg: Element, name: string, dimensions: { widthMm: number; heightMm: number }) {
+function measureOuterIdentification(name: string, dimensions: FrontArtworkSize) {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Não foi possível medir a identificação do alimento.");
     ctx.font = "bold 9pt Arial";
     const textWidth = ctx.measureText(name).width * 25.4 / 96;
-    const width = Math.max(dimensions.widthMm, textWidth + 2);
-    const height = dimensions.heightMm + 5;
+    return { widthMm: Math.max(dimensions.widthMm, textWidth + 2), heightMm: dimensions.heightMm + 5, textWidth };
+}
+
+function identifyOuterArtwork(svg: Element, name: string, dimensions: FrontArtworkSize) {
+    const { widthMm: width, heightMm: height, textWidth } = measureOuterIdentification(name, dimensions);
     const ns = "http://www.w3.org/2000/svg";
     const output = document.createElementNS(ns, "svg");
     output.setAttribute("width", `${width.toFixed(4)}mm`);
@@ -50,8 +53,10 @@ function identifyOuterArtwork(svg: Element, name: string, dimensions: { widthMm:
     return output;
 }
 
-function FrontResult({ decision, name, scope, identify = true }: { decision: FrontDecision; name?: string; scope?: "externa" | "unidade"; identify?: boolean }) {
-    const [orientation, setOrientation] = useState<FrontOrientation>("vertical");
+function FrontResult({ decision, name, scope, identify = true, selectedOrientation, onOrientationChange }: { decision: FrontDecision; name?: string; scope?: "externa" | "unidade"; identify?: boolean; selectedOrientation?: FrontOrientation; onOrientationChange?: (orientation: FrontOrientation) => void }) {
+    const [localOrientation, setLocalOrientation] = useState<FrontOrientation>("vertical");
+    const orientation = selectedOrientation ?? localOrientation;
+    const setOrientation = onOrientationChange ?? setLocalOrientation;
     const [exporting, setExporting] = useState(false);
     const art = frontArtwork(decision, orientation);
     const dimensions = art?.dimensions;
@@ -118,6 +123,14 @@ type MultiplePlacement = {
     outerPackaging: FrontContext["packaging"];
     outerReadable: boolean;
     exemptionVersion: number;
+    onReport: (name: string, report: string) => void;
+};
+
+type MultipleReport = {
+    unit: FrontDecision;
+    outer: FrontDecision;
+    orientation: FrontOrientation;
+    size: FrontArtworkSize | null;
 };
 
 function hasSizedArtwork(decision: FrontDecision | null): boolean {
@@ -137,6 +150,7 @@ export function FrontLabel({ data, multiple, placement }: { data: NutriFormData 
     const [preparedUnit, setPreparedUnit] = useState<PreparedComposition["unit"]>("");
     const [preparedValues, setPreparedValues] = useState(emptyPreparedValues);
     const [unitExemptionVersion, setUnitExemptionVersion] = useState<number | null>(null);
+    const [outerOrientation, setOuterOrientation] = useState<FrontOrientation>("vertical");
     const completeContext = { ...context, preparedComposition: {
         unit: preparedUnit,
         nutrients: { acucaresAdicionados: parseDecimal(preparedValues.acucaresAdicionados), gordurasSaturadas: parseDecimal(preparedValues.gordurasSaturadas), sodio: parseDecimal(preparedValues.sodio) },
@@ -151,6 +165,24 @@ export function FrontLabel({ data, multiple, placement }: { data: NutriFormData 
     const unitDecision = applyMultipleExemption(decision, "unit", unitExempt);
     const name = multiple?.name ?? placement?.name;
     const scope = multiple ? "unidade" : placement?.scope;
+    const reportName = multiple?.name;
+    const reportToParent = multiple?.onReport;
+    const reportIdentity = multiple?.identical;
+    const decisionKey = rawOuterDecision ? JSON.stringify({ unit: decision, outer: rawOuterDecision, orientation: outerOrientation }) : null;
+    useEffect(() => {
+        if (!reportName || !reportToParent || !decisionKey) return;
+        const report: Omit<MultipleReport, "size"> = JSON.parse(decisionKey);
+        const dimensions = frontArtwork(report.outer, report.orientation)?.dimensions;
+        let size: FrontArtworkSize | null = null;
+        if (dimensions) {
+            try {
+                size = reportIdentity ? dimensions : measureOuterIdentification(reportName, dimensions);
+            } catch {
+                // A missing measurement must never be treated as a successful fit.
+            }
+        }
+        reportToParent(reportName, JSON.stringify({ ...report, size }));
+    }, [decisionKey, reportIdentity, reportName, reportToParent]);
 
     return <Card className="border-slate-200 shadow-sm" role={name ? "region" : undefined} aria-label={name ? `Avaliação frontal de ${name}` : undefined}>
         <CardHeader>
@@ -222,7 +254,7 @@ export function FrontLabel({ data, multiple, placement }: { data: NutriFormData 
                 Confirmo que esta unidade não pode ser ofertada separadamente e que sua lupa consta na embalagem externa (art. 20, § 6º).
             </label>}
             <FrontResult decision={unitDecision} name={name} scope={scope} identify={false} />
-            {outerDecision && <FrontResult decision={outerDecision} name={multiple?.name} scope="externa" identify={!multiple?.identical} />}
+            {outerDecision && <FrontResult decision={outerDecision} name={multiple?.name} scope="externa" identify={!multiple?.identical} selectedOrientation={outerOrientation} onOrientationChange={setOuterOrientation} />}
             <a className="text-xs underline text-slate-600" href="https://www.gov.br/anvisa/pt-br/assuntos/alimentos/rotulagem/rotulagem-nutricional/" target="_blank" rel="noreferrer">Fonte: RDC 429, arts. 18–22; IN 75, Anexos XV–XVIII (Anvisa)</a>
         </CardContent>
     </Card>;
@@ -231,8 +263,29 @@ export function FrontLabel({ data, multiple, placement }: { data: NutriFormData 
 export function MultipleFrontLabel({ products, identical = false }: { products: readonly AggregateProduct[]; identical?: boolean }) {
     const [areaText, setAreaText] = useState("");
     const [packaging, setPackaging] = useState<FrontContext["packaging"]>("");
-    const [outerReadable, setOuterReadable] = useState(false);
+    const [readabilityConfirmation, setReadabilityConfirmation] = useState<string | null>(null);
     const [exemptionVersion, setExemptionVersion] = useState(0);
+    const [reports, setReports] = useState<Record<string, string>>({});
+    const [availableWidth, setAvailableWidth] = useState("");
+    const [availableHeight, setAvailableHeight] = useState("");
+    const onReport = useCallback((name: string, report: string) => {
+        setReports(previous => previous[name] === report ? previous : { ...previous, [name]: report });
+        setReadabilityConfirmation(null);
+    }, []);
+    const outerArea = parseDecimal(areaText);
+    const currentReports = products.map(product => Object.hasOwn(reports, product.name) ? JSON.parse(reports[product.name]) as MultipleReport : null);
+    const complete = !!outerArea && !!packaging && currentReports.every(report => report !== null &&
+        report.outer.panelArea === outerArea && report.outer.status !== "indeterminada" && report.unit.status !== "indeterminada");
+    const canConfirmReadable = complete && currentReports.some(report => report!.outer.nutrients.length > 0) &&
+        currentReports.every(report => report!.outer.nutrients.length === 0 ||
+            (hasSizedArtwork(report!.unit) && report!.outer.nutrients.every(nutrient => report!.unit.nutrients.includes(nutrient))));
+    const confirmationKey = canConfirmReadable ? JSON.stringify(currentReports.map(report => [report!.unit, report!.outer])) : null;
+    const outerReadable = confirmationKey !== null && readabilityConfirmation === confirmationKey;
+    const applicable = currentReports.filter(report => report !== null && report.outer.nutrients.length > 0);
+    const sizes = applicable.flatMap(report => report!.size ? [report!.size] : []);
+    const arrangement = complete && sizes.length === applicable.length && outerArea !== null
+        ? frontPanelArrangement(sizes, parseDecimal(availableWidth) ?? 0, parseDecimal(availableHeight) ?? 0, outerArea)
+        : null;
     if (products.length < (identical ? 1 : 2)) return null;
     return <Card className="border-slate-200 shadow-sm">
         <CardHeader>
@@ -241,19 +294,34 @@ export function MultipleFrontLabel({ products, identical = false }: { products: 
         </CardHeader>
         <CardContent className="space-y-4">
             <label className="block space-y-1 text-sm font-medium">Forma de comercialização da embalagem externa
-                <select className={selectClass} value={packaging} onChange={event => { setPackaging(event.target.value as FrontContext["packaging"]); setOuterReadable(false); setExemptionVersion(previous => previous + 1); }}>
+                <select className={selectClass} value={packaging} onChange={event => { setPackaging(event.target.value as FrontContext["packaging"]); setReadabilityConfirmation(null); setExemptionVersion(previous => previous + 1); }}>
                     <option value="">Selecione</option><option value="retail">Embalada na ausência do consumidor</option><option value="request">Embalada no ponto de venda a pedido do consumidor</option><option value="ownStore">Preparada ou fracionada e vendida no próprio estabelecimento</option>
                 </select>
             </label>
             <label className="block space-y-1 text-sm font-medium">Área do painel principal externo (cm²)
-                <Input value={areaText} inputMode="decimal" placeholder="Ex.: 100" onChange={event => { setAreaText(event.target.value); setOuterReadable(false); setExemptionVersion(previous => previous + 1); }} />
+                <Input value={areaText} inputMode="decimal" placeholder="Ex.: 100" onChange={event => { setAreaText(event.target.value); setReadabilityConfirmation(null); setExemptionVersion(previous => previous + 1); }} />
             </label>
             <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={outerReadable} onChange={event => { setOuterReadable(event.target.checked); setExemptionVersion(previous => previous + 1); }} />
+                <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={outerReadable} disabled={!canConfirmReadable} onChange={event => { setReadabilityConfirmation(event.target.checked ? confirmationKey : null); setExemptionVersion(previous => previous + 1); }} />
                 Confirmo que todas as lupas aplicáveis nos rótulos das unidades podem ser lidas sem abrir a embalagem externa (art. 20, § 5º).
             </label>
-            <p className="text-xs text-slate-600">{identical ? "A lupa externa representa todas as unidades idênticas. Confira a aplicação na embalagem real." : "As lupas externas são identificadas por alimento e exportadas separadamente. Confira o encaixe simultâneo de todas as lupas e identificações na metade superior do painel. A confirmação deve refletir a embalagem real."}</p>
-            {products.map(product => <FrontLabel key={product.name} data={product.data} multiple={{ name: product.name, identical, outerArea: parseDecimal(areaText), outerPackaging: packaging, outerReadable, exemptionVersion }} />)}
+            {!canConfirmReadable && <p className="text-xs text-slate-600">Conclua a avaliação de todas as unidades e confira se as lupas aplicáveis podem ser declaradas nas unidades antes de confirmar a dispensa externa.</p>}
+            <p className="text-xs text-slate-600">{identical ? "A lupa externa representa todas as unidades idênticas. Confira a aplicação na embalagem real." : "As lupas externas são identificadas por alimento e exportadas separadamente para revisão."}</p>
+            {products.map(product => <FrontLabel key={product.name} data={product.data} multiple={{ name: product.name, identical, outerArea, outerPackaging: packaging, outerReadable, exemptionVersion, onReport }} />)}
+            {!identical && <fieldset className="space-y-3 rounded-lg border p-3">
+                <legend className="px-1 text-sm font-medium">Encaixe simultâneo no painel externo</legend>
+                <p className="text-xs text-slate-600">Meça um retângulo livre e contínuo na metade superior do painel. O cálculo inclui as identificações e todas as lupas aplicáveis, mesmo as opcionais, nas orientações escolhidas.</p>
+                <label className="block space-y-1 text-sm">Largura livre (mm)<Input inputMode="decimal" value={availableWidth} onChange={event => setAvailableWidth(event.target.value)} /></label>
+                <label className="block space-y-1 text-sm">Altura livre (mm)<Input inputMode="decimal" value={availableHeight} onChange={event => setAvailableHeight(event.target.value)} /></label>
+                <div aria-live="polite" className="space-y-1 text-xs text-slate-700">
+                    {!complete ? <p>Conclua a avaliação frontal de todos os alimentos.</p> : applicable.length === 0 ? <p>Nenhuma lupa aplicável na embalagem externa.</p> : !arrangement ? <p>Informe dimensões positivas que correspondam a uma área de até metade do painel principal, e confira as artes individuais.</p> : <>
+                        <p>Lado a lado: {format(arrangement.row.widthMm)} × {format(arrangement.row.heightMm)} mm.</p>
+                        <p>Empilhadas: {format(arrangement.column.widthMm)} × {format(arrangement.column.heightMm)} mm.</p>
+                        <p>{arrangement.fitsRow || arrangement.fitsColumn ? "Encaixe geométrico possível" : "As lupas não cabem lado a lado nem empilhadas"}{arrangement.fitsRow && arrangement.fitsColumn ? " nas duas disposições." : arrangement.fitsRow ? " lado a lado." : arrangement.fitsColumn ? " empilhadas." : " no espaço informado."}</p>
+                        <p>Confirme a superfície, a orientação do texto e a impressão na embalagem real.</p>
+                    </>}
+                </div>
+            </fieldset>}
         </CardContent>
     </Card>;
 }

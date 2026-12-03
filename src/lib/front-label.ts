@@ -61,6 +61,21 @@ export const isProhibitedCategory = (category: FrontContext["category"]) => Obje
 
 export type FrontOrientation = "vertical" | "horizontal";
 
+export type FrontArtworkSize = { widthMm: number; heightMm: number };
+
+// A conservative rectangular arrangement in the explicitly available area.
+// The input already includes the identification above each individual artwork.
+export function frontPanelArrangement(sizes: readonly FrontArtworkSize[], widthMm: number, heightMm: number, panelArea: number) {
+    const valid = (value: number) => Number.isFinite(value) && value > 0;
+    if (!sizes.length || ![widthMm, heightMm, panelArea].every(valid) ||
+        sizes.some(size => !valid(size.widthMm) || !valid(size.heightMm))) return null;
+    if (widthMm * heightMm > panelArea * 50) return null;
+    const row = { widthMm: sizes.reduce((sum, size) => sum + size.widthMm, 0), heightMm: Math.max(...sizes.map(size => size.heightMm)) };
+    const column = { widthMm: Math.max(...sizes.map(size => size.widthMm)), heightMm: sizes.reduce((sum, size) => sum + size.heightMm, 0) };
+    const fits = (size: FrontArtworkSize) => size.widthMm <= widthMm && size.heightMm <= heightMm;
+    return { row, column, fitsRow: fits(row), fitsColumn: fits(column) };
+}
+
 // RDC 429, art. 20, §§ 5º e 6º. A dispensa depende de uma condição
 // confirmada na embalagem real; composição e demais regras continuam válidas.
 export function applyMultipleExemption(decision: FrontDecision, scope: "outer" | "unit", confirmed: boolean): FrontDecision {
