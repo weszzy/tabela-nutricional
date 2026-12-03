@@ -45,6 +45,37 @@ const svgButton = () => screen.getByRole("button", { name: /^Baixar SVG$/ }) as 
 const table = () => document.getElementById("tabela-export");
 
 describe("Editor e exportação", () => {
+    it("adiciona, edita e remove alimentos distintos antes de exportar o modelo agregado", async () => {
+        render(<Home />);
+        fill();
+        fireEvent.click(screen.getByRole("checkbox", { name: /Confirmo que a embalagem/ }));
+        const name = screen.getByLabelText("Nome do alimento");
+        const add = screen.getByRole("button", { name: "Adicionar alimento à tabela" });
+        fireEvent.change(name, { target: { value: "Biscoito" } });
+        fireEvent.click(add);
+        expect(svgButton().disabled).toBe(true);
+        fireEvent.change(name, { target: { value: "Bebida" } });
+        fireEvent.change(screen.getByLabelText("Valor Energético (kcal)"), { target: { value: "200" } });
+        fireEvent.click(add);
+        await waitFor(() => expect(svgButton().disabled).toBe(false));
+        expect(table()?.getAttribute("data-layout")).toBe("aggregate");
+        expect(table()?.textContent).toContain("Biscoito");
+        expect(table()?.textContent).toContain("Bebida");
+        fireEvent.click(screen.getByRole("button", { name: "Editar Biscoito" }));
+        expect(svgButton().disabled).toBe(true);
+        expect((screen.getByLabelText("Valor Energético (kcal)") as HTMLInputElement).value).toBe("100");
+        fireEvent.change(name, { target: { value: "Biscoito integral" } });
+        fireEvent.click(screen.getByRole("button", { name: "Salvar alterações do alimento" }));
+        await waitFor(() => expect(svgButton().disabled).toBe(false));
+        expect(table()?.textContent).toContain("Biscoito integral");
+        fireEvent.click(svgButton());
+        await waitFor(() => expect(mocks.svg).toHaveBeenCalledWith("tabela-export", "tabela-agregada.svg", { page: null, dpi: 300 }));
+        await waitFor(() => expect(svgButton().disabled).toBe(false));
+        fireEvent.click(screen.getByRole("button", { name: "Remover Bebida" }));
+        expect(svgButton().disabled).toBe(true);
+        expect(table()).toBeNull();
+    });
+
     it("bloqueia ambos os formatos até preencher dados válidos e após invalidar", async () => {
         render(<Home />);
         expect(pngButton().disabled).toBe(true);

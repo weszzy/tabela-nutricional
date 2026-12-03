@@ -1,4 +1,4 @@
-import type { NutriFormData } from "./schema";
+import { nutriSchema, type NutriFormData } from "./schema";
 import { LIMITES_NAO_SIGNIFICATIVOS } from "./calculations";
 
 export const layouts = {
@@ -10,6 +10,22 @@ export const layouts = {
 } as const;
 
 export type LabelLayout = keyof typeof layouts;
+
+export type AggregateProduct = { name: string; data: NutriFormData };
+
+// RDC 429, arts. 13 §2º and 15 §2º: distinct foods consumed independently.
+export function aggregateProduct(name: string, input: unknown): AggregateProduct | null {
+    const normalized = name.trim().replace(/\s+/g, " ").normalize("NFC");
+    const parsed = nutriSchema.safeParse(input);
+    return normalized && normalized.length <= 120 && parsed.success && prepareLabelData(parsed.data)
+        ? { name: normalized, data: parsed.data }
+        : null;
+}
+
+export function canUseAggregate(products: readonly AggregateProduct[], confirmed: boolean): boolean {
+    return confirmed && products.length >= 2 && products.every(product => aggregateProduct(product.name, product.data) !== null)
+        && new Set(products.map(product => product.name.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR"))).size === products.length;
+}
 
 // RDC 429, arts. 3 XII, 9, 10, 11 e 12; IN 75, Anexo VI.
 // A entrada representa a porção de referência e o número bruto dessas porções.

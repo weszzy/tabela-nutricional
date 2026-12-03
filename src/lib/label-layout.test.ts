@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canUseLayout, formatHouseholdMeasure, formatPortionCount, prepareLabelData, layouts } from "./label-layout";
+import { aggregateProduct, canUseAggregate, canUseLayout, formatHouseholdMeasure, formatPortionCount, prepareLabelData, layouts } from "./label-layout";
 import { calcularDeclaracoes } from "./calculations";
 import type { NutriFormData } from "./schema";
 
@@ -8,6 +8,20 @@ const data: NutriFormData = {
     valorEnergetico: 100, carboidratos: 10, acucaresTotais: 5, acucaresAdicionados: 2,
     proteinas: 0.1, gordurasTotais: 3, gordurasSaturadas: 1, gordurasTrans: 0, fibrasAlimentares: 1, sodio: 20,
 };
+
+describe("modelo agregado", () => {
+    it("exige confirmação, pelo menos dois alimentos distintos e dados válidos", () => {
+        const first = aggregateProduct("  Biscoito   de aveia ", data)!;
+        const second = aggregateProduct("Bebida", { ...data, porcaoUnidade: "ml" })!;
+        expect(first.name).toBe("Biscoito de aveia");
+        expect(canUseAggregate([first, second], true)).toBe(true);
+        expect(canUseAggregate([first, second], false)).toBe(false);
+        expect(canUseAggregate([first], true)).toBe(false);
+        expect(canUseAggregate([first, { ...second, name: "BISCOITO DE AVEIA" }], true)).toBe(false);
+        expect(aggregateProduct("", data)).toBeNull();
+        expect(aggregateProduct("Outro", { ...data, sodio: -1 })).toBeNull();
+    });
+});
 
 describe("IN 75, Anexo VI: número de porções", () => {
     it.each([[0.5, null], [1, null], [2, null], [2.1, "Cerca de 2"], [2.49, "Cerca de 2"], [2.5, "Cerca de 3"], [3, "3"], [3.01, "Cerca de 3"], [3.5, "Cerca de 4"]])("%s → %s", (count, text) => {

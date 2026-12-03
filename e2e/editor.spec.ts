@@ -1,6 +1,46 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
+test("modelo agregado mantém valores independentes e exporta no mobile", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const values = {
+        "Quantidade": "25", "Porções/Emb.": "4", "Medida Caseira (Texto)": "1 unidade",
+        "Valor Energético (kcal)": "100", "Carboidratos (g)": "10", "Açúcares Totais (g)": "5",
+        "Açúcares Adic. (g)": "2", "Fibras Alimentares (g)": "1", "Proteínas (g)": "2",
+        "Gorduras Totais (g)": "3", "Gorduras Saturadas (g)": "1", "Gorduras Trans (g)": "0", "Sódio (mg)": "20",
+    };
+    for (const [label, value] of Object.entries(values)) await page.getByLabel(label, { exact: true }).fill(value);
+    await page.getByRole("checkbox", { name: /Confirmo que a embalagem/ }).check();
+    const name = page.getByLabel("Nome do alimento");
+    const add = page.getByRole("button", { name: "Adicionar alimento à tabela" });
+    const svg = page.getByRole("button", { name: "Baixar SVG", exact: true });
+    await name.fill("Biscoito");
+    await add.click();
+    await expect(svg).toBeDisabled();
+    await name.fill("Bolo");
+    await page.getByLabel("Valor Energético (kcal)", { exact: true }).fill("200");
+    await add.click();
+    const table = page.locator("#tabela-export");
+    await expect(table).toHaveAttribute("data-layout", "aggregate");
+    await expect(table.getByRole("rowheader")).toHaveCount(10);
+    await expect(table.getByRole("row", { name: /Valor energético/ }).locator("td")).toHaveText(["400", "100", "5", "", "800", "200", "10"]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    for (const format of ["SVG", "PNG", "PDF"]) {
+        const button = page.getByRole("button", { name: `Baixar ${format}`, exact: true });
+        await expect(button).toBeEnabled();
+        const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
+        const bytes = await readFile(await download.path());
+        expect(download.suggestedFilename()).toBe(`tabela-agregada.${format.toLowerCase()}`);
+        if (format === "SVG") {
+            expect(bytes.toString()).toContain("Biscoito");
+            expect(bytes.toString()).toContain("Bolo");
+        } else if (format === "PNG") expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+        else expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+        await download.saveAs(testInfo.outputPath(`aggregate.${format.toLowerCase()}`));
+    }
+});
+
 test("bloqueia dados incompletos e inválidos e exporta arquivos válidos", async ({ page }, testInfo) => {
     const errors: string[] = [];
     const downloads: string[] = [];
