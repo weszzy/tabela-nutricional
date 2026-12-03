@@ -1,153 +1,102 @@
 import { memo, useMemo } from "react";
-import { NutriFormData } from "@/lib/schema";
-import { calcularVD, formatarValor } from "@/lib/calculations";
+import type { NutriFormData } from "@/lib/schema";
+import { calcularDeclaracoes } from "@/lib/calculations";
+import { formatPortionCount, formatPortionQuantity, prepareLabelData, type LabelLayout } from "@/lib/label-layout";
 
-interface Props {
-    data: NutriFormData;
-    id?: string;
-    layout?: "vertical" | "linear";
-}
+const nutrients = [
+    { key: "valorEnergetico", label: "Valor energético", unit: "kcal", indent: 0 },
+    { key: "carboidratos", label: "Carboidratos", unit: "g", indent: 0 },
+    { key: "acucaresTotais", label: "Açúcares totais", unit: "g", indent: 1 },
+    { key: "acucaresAdicionados", label: "Açúcares adicionados", unit: "g", indent: 2 },
+    { key: "proteinas", label: "Proteínas", unit: "g", indent: 0 },
+    { key: "gordurasTotais", label: "Gorduras totais", unit: "g", indent: 0 },
+    { key: "gordurasSaturadas", label: "Gorduras saturadas", unit: "g", indent: 1 },
+    { key: "gordurasTrans", label: "Gorduras trans", unit: "g", indent: 1 },
+    { key: "fibrasAlimentares", label: "Fibras alimentares", unit: "g", indent: 0 },
+    { key: "sodio", label: "Sódio", unit: "mg", indent: 0 },
+] as const;
 
-interface RowProps {
-    label: string;
-    val: number;
-    vd: string;
-    isBold?: boolean;
-    indent?: boolean;
-    calc100: (val: number) => string;
-    calcPorcao: (val: number) => string;
-}
+type Nutrient = typeof nutrients[number];
+type Declarations = ReturnType<typeof calcularDeclaracoes>;
 
-interface LinearItemProps {
-    label: string;
-    val: number;
-    vd: string;
-    isBold?: boolean;
-    calc100: (val: number) => string;
-    calcPorcao: (val: number) => string;
-    isLast?: boolean;
-}
+const footnote = "*Percentual de valores diários fornecidos pela porção.";
+const cell = "border-l border-black px-1.5 text-center whitespace-nowrap";
 
-export const NutritionalTable = memo(({ data, id, layout = "vertical" }: Props) => {
-    const fator100 = useMemo(
-        () => (data.porcaoQtd > 0 ? 100 / data.porcaoQtd : 0),
-        [data.porcaoQtd]
-    );
-
-    const calc100 = useMemo(
-        () => (val: number) => {
-            if (val === 0) return "0";
-            return formatarValor(val * fator100);
-        },
-        [fator100]
-    );
-
-    const calcPorcao = useMemo(
-        () => (val: number) => formatarValor(val),
-        []
-    );
-
-    if (layout === "linear") {
-        return (
-            <div
-                id={id}
-                className="bg-white w-full font-sans text-black mx-auto leading-tight select-none"
-                style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
-            >
-                <div className="border-[3px] border-black p-3 text-sm">
-                    {/* Cabeçalho Linear */}
-                    <div className="flex flex-wrap items-baseline gap-1 mb-2 font-bold">
-                        <span className="uppercase">Informação Nutricional:</span>
-                        <span>Porção: {data.porcaoQtd} {data.porcaoUnidade} ({data.medidaCaseira}).</span>
-                    </div>
-
-                    {/* Legenda Explicativa */}
-                    <div className="text-[11px] text-gray-500 mb-2 italic">
-                        (Valores na ordem: 100 {data.porcaoUnidade} / Porção / %VD*)
-                    </div>
-
-                    {/* Lista de Nutrientes */}
-                    <div className="text-xs leading-5 text-justify">
-                        <LinearItem label="Valor energético (kcal)" val={data.valorEnergetico} vd="valorEnergetico" calc100={calc100} calcPorcao={calcPorcao} isBold />
-                        <LinearItem label="Carboidratos (g)" val={data.carboidratos} vd="carboidratos" calc100={calc100} calcPorcao={calcPorcao} />
-                        <LinearItem label="Açúcares totais (g)" val={data.acucaresTotais} vd="acucaresTotais" calc100={calc100} calcPorcao={calcPorcao} />
-                        <LinearItem label="Açúcares adic. (g)" val={data.acucaresAdicionados} vd="acucaresAdicionados" calc100={calc100} calcPorcao={calcPorcao} />
-                        <LinearItem label="Proteínas (g)" val={data.proteinas} vd="proteinas" calc100={calc100} calcPorcao={calcPorcao} />
-                        <LinearItem label="Gorduras totais (g)" val={data.gordurasTotais} vd="gordurasTotais" calc100={calc100} calcPorcao={calcPorcao} />
-                        <LinearItem label="Gorduras saturadas (g)" val={data.gordurasSaturadas} vd="gordurasSaturadas" calc100={calc100} calcPorcao={calcPorcao} />
-                        <LinearItem label="Gorduras trans (g)" val={data.gordurasTrans} vd="gordurasTrans" calc100={calc100} calcPorcao={calcPorcao} />
-                        <LinearItem label="Fibras alimentares (g)" val={data.fibrasAlimentares} vd="fibrasAlimentares" calc100={calc100} calcPorcao={calcPorcao} />
-                        <LinearItem label="Sódio (mg)" val={data.sodio} vd="sodio" calc100={calc100} calcPorcao={calcPorcao} isLast />
-                    </div>
-
-                    <div className="mt-2 text-[10px]">
-                        *Percentual de valores diários fornecidos pela porção.
-                    </div>
-                </div>
-            </div>
-        )
-    }
-
-    // --- MODELO VERTICAL  ---
+function Grid({ rows, declarations, portion, unit }: { rows: readonly Nutrient[]; declarations: Declarations; portion: string; unit: string }) {
     return (
-        <div
-            id={id}
-            className="bg-white min-w-[350px] w-fit font-sans text-black mx-auto leading-none select-none"
-            style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
-        >
-            <div className="border-[3px] border-black p-1">
-                <h2 className="text-lg font-bold border-b border-black pb-1 mb-1">INFORMAÇÃO NUTRICIONAL</h2>
-                <div className="text-xs border-b border-black pb-1 mb-1">
-                    <p className="mb-1">
-                        Porção: {data.porcaoQtd} {data.porcaoUnidade} ({data.medidaCaseira})
-                    </p>
-                    <p className="text-[9px] text-gray-700">
-                        {data.porcoesPorEmbalagem} porções por embalagem
-                    </p>
-                </div>
-                <div className="flex items-end text-[11px] font-bold border-b-2 border-black mb-1 pb-1">
-                    <span className="flex-1"></span>
-                    <span className="w-12 text-center">100 {data.porcaoUnidade}</span>
-                    <span className="w-12 text-center">{data.porcaoQtd} {data.porcaoUnidade}</span>
-                    <span className="w-8 text-center">%VD*</span>
-                </div>
-                <div className="flex flex-col text-xs">
-                    <Row label="Valor energético (kcal)" val={data.valorEnergetico} vd="valorEnergetico" calc100={calc100} calcPorcao={calcPorcao} isBold />
-                    <Row label="Carboidratos (g)" val={data.carboidratos} vd="carboidratos" calc100={calc100} calcPorcao={calcPorcao} />
-                    <Row label="Açúcares totais (g)" val={data.acucaresTotais} vd="acucaresTotais" calc100={calc100} calcPorcao={calcPorcao} indent />
-                    <Row label="Açúcares adic. (g)" val={data.acucaresAdicionados} vd="acucaresAdicionados" calc100={calc100} calcPorcao={calcPorcao} indent />
-                    <Row label="Proteínas (g)" val={data.proteinas} vd="proteinas" calc100={calc100} calcPorcao={calcPorcao} />
-                    <Row label="Gorduras totais (g)" val={data.gordurasTotais} vd="gordurasTotais" calc100={calc100} calcPorcao={calcPorcao} />
-                    <Row label="Gorduras saturadas (g)" val={data.gordurasSaturadas} vd="gordurasSaturadas" calc100={calc100} calcPorcao={calcPorcao} indent />
-                    <Row label="Gorduras trans (g)" val={data.gordurasTrans} vd="gordurasTrans" calc100={calc100} calcPorcao={calcPorcao} indent />
-                    <Row label="Fibras alimentares (g)" val={data.fibrasAlimentares} vd="fibrasAlimentares" calc100={calc100} calcPorcao={calcPorcao} />
-                    <Row label="Sódio (mg)" val={data.sodio} vd="sodio" calc100={calc100} calcPorcao={calcPorcao} />
-                </div>
-                <div className="mt-1 text-[9px] leading-tight border-t-2 border-black pt-1">
-                    *Percentual de valores diários fornecidos pela porção.
-                </div>
-            </div>
+        <table className="w-full border-collapse text-[8pt] leading-[1.25]">
+            <thead>
+                <tr className="border-b border-black">
+                    <td className="min-w-[34mm]" />
+                    <th scope="col" className={cell}>100 {unit}</th>
+                    <th scope="col" className={cell}>{portion}</th>
+                    <th scope="col" className={cell}>%VD*</th>
+                </tr>
+            </thead>
+            <tbody>
+                {rows.map(({ key, label, unit, indent }) => {
+                    const value = declarations[key];
+                    return (
+                        <tr key={key} className="border-b border-black last:border-b-2">
+                            <th scope="row" className="pr-1 py-[1px] text-left font-normal whitespace-nowrap" style={{ paddingLeft: `${indent * 0.55}em` }}>{label} ({unit})</th>
+                            <td className={cell}>{value.por100}</td>
+                            <td className={cell}>{value.porcao}</td>
+                            <td className={cell}>{value.vd}</td>
+                        </tr>
+                    );
+                })}
+            </tbody>
+        </table>
+    );
+}
+
+export const NutritionalTable = memo(function NutritionalTable({ data: reference, id, layout = "vertical" }: { data: NutriFormData; id?: string; layout?: LabelLayout }) {
+    const data = useMemo(() => prepareLabelData(reference), [reference]);
+    const declarations = useMemo(() => calcularDeclaracoes(reference, reference.porcoesPorEmbalagem <= 2 ? reference.porcoesPorEmbalagem : 1), [reference]);
+    if (!data) return null;
+    const count = formatPortionCount(data.porcoesPorEmbalagem);
+    const portion = `${formatPortionQuantity(data.porcaoQtd)} ${data.porcaoUnidade}`;
+    const horizontal = layout === "horizontal" || layout === "horizontalBroken";
+    const broken = layout === "verticalBroken" || layout === "horizontalBroken";
+    const linear = layout === "linear";
+    const inlineSubtitle = layout === "verticalBroken" || linear;
+    const subtitle = (
+        <div className={inlineSubtitle ? "py-1" : "py-1 space-y-0.5"}>
+            {count !== null && <span className={inlineSubtitle ? "" : "block"}>{horizontal ? "Porções por emb." : "Porções por embalagem"}: {count}{inlineSubtitle && " • "}</span>}
+            <span className={inlineSubtitle ? "" : "block"}>Porção: {portion} ({data.medidaCaseira})</span>
         </div>
     );
-});
-
-const Row = memo(({ label, val, vd, isBold, indent, calc100, calcPorcao }: RowProps) => (
-    <div className={`flex items-center border-b border-gray-300 py-[2px] ${isBold ? 'font-bold' : ''}`}>
-        <span className={`flex-1 ${indent ? 'pl-3' : ''}`}>{label}</span>
-        <span className="w-12 text-center text-gray-600">{calc100(val)}</span>
-        <span className="w-12 text-center">{calcPorcao(val)}</span>
-        <span className="w-8 text-center font-bold">{calcularVD(val, vd)}</span>
-    </div>
-));
-
-const LinearItem = memo(({ label, val, vd, isBold, calc100, calcPorcao, isLast }: LinearItemProps) => {
-    const vdValue = calcularVD(val, vd);
-    const vdDisplay = vdValue ? `${vdValue}%` : '';
-
+    const item = ({ key, label, unit }: Nutrient) => {
+        const value = declarations[key];
+        return <>{label} {value.por100} {unit} (<strong>{value.porcao} {unit}</strong>{value.vd !== "" && `, ${value.vd}%`})</>;
+    };
+    const note = <p className="pt-1 text-[6pt] leading-[1.2]">{footnote}</p>;
     return (
-        <span className={`mr-1 ${isBold ? 'font-bold' : ''}`}>
-            {label} {calc100(val)} <span className="text-gray-400">/</span> {calcPorcao(val)} <span className="text-gray-400">/</span> {vdDisplay}
-            {!isLast && <span className="mx-1">;</span>}
-        </span>
-    )
+        <div id={id} data-layout={layout} className="bg-white text-black border border-black p-[1mm] leading-[1.25] w-max" style={{ fontFamily: "Arial, Helvetica, sans-serif", fontSize: linear ? "6pt" : "8pt" }}>
+            {linear ? (
+                <div className="w-[75mm]">
+                    <h2 className="text-[8pt] font-bold border-b border-black pb-0.5">INFORMAÇÃO NUTRICIONAL</h2>
+                    {subtitle}
+                    <p className="border-t-[3px] border-b border-black py-1">
+                        Por 100 {data.porcaoUnidade} (<strong>{portion}</strong>, %VD*): {item(nutrients[0])} • {item(nutrients[1])}, dos quais {item(nutrients[2])}, {item(nutrients[3])} • {item(nutrients[4])} • {item(nutrients[5])}, das quais {item(nutrients[6])}, {item(nutrients[7])} • {item(nutrients[8])} • {item(nutrients[9])}.
+                    </p>
+                    {note}
+                </div>
+            ) : (
+                <div className={horizontal ? "flex items-start gap-[2mm]" : ""}>
+                    <div className={horizontal ? "w-[28mm] shrink-0" : "border-b-[3px] border-black mb-1"}>
+                        <h2 className={`text-[10pt] font-bold border-black pb-0.5 ${horizontal ? "border-b-[3px] text-left" : "border-b text-center"}`}>INFORMAÇÃO NUTRICIONAL</h2>
+                        {subtitle}
+                    </div>
+                    <div>
+                        <div className={broken ? "grid grid-cols-2 gap-[1.5mm]" : ""}>
+                            <Grid rows={broken ? nutrients.slice(0, 5) : nutrients} declarations={declarations} portion={portion} unit={data.porcaoUnidade} />
+                            {broken && <Grid rows={nutrients.slice(5)} declarations={declarations} portion={portion} unit={data.porcaoUnidade} />}
+                        </div>
+                        {note}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
 });
