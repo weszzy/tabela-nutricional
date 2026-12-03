@@ -115,6 +115,21 @@ test("modelo agregado mantém valores independentes e exporta no mobile", async 
     await page.getByLabel("Largura livre (mm)").fill("30");
     await page.getByLabel("Altura livre (mm)").fill("60");
     await expect(page.getByText("Encaixe geométrico possível empilhadas.")).toBeVisible();
+    const grouping = page.getByRole("checkbox", { name: /Agrupar lupas externas equivalentes/ });
+    await expect(grouping).toBeVisible();
+    await grouping.check();
+    const groupedResult = page.getByRole("group", { name: "Encaixe simultâneo no painel externo" }).getByRole("region", { name: "Lupa na embalagem externa" });
+    await expect(groupedResult.getByText("Biscoito / Bolo", { exact: true })).toBeVisible();
+    await page.getByLabel("Largura livre (mm)").fill("60");
+    await page.getByLabel("Altura livre (mm)").fill("30");
+    await expect(page.getByText("Encaixe geométrico possível nas duas disposições.")).toBeVisible();
+    await groupedResult.getByLabel("Orientação da lupa").selectOption("horizontal");
+    const [groupedDownload] = await Promise.all([page.waitForEvent("download"), groupedResult.getByRole("button", { name: "Baixar lupa SVG" }).click()]);
+    expect(groupedDownload.suggestedFilename()).toBe("rotulagem-frontal-externa-Biscoito-Bolo-horizontal.svg");
+    expect(await readFile(await groupedDownload.path(), "utf8")).toContain(">Biscoito / Bolo</text>");
+    await biscuit.getByLabel("Sódio no preparado (mg)").fill("0");
+    await expect(grouping).toHaveCount(0);
+    await expect(groupedResult).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

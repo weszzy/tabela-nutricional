@@ -268,6 +268,8 @@ export function MultipleFrontLabel({ products, identical = false }: { products: 
     const [reports, setReports] = useState<Record<string, string>>({});
     const [availableWidth, setAvailableWidth] = useState("");
     const [availableHeight, setAvailableHeight] = useState("");
+    const [groupEquivalent, setGroupEquivalent] = useState(false);
+    const [groupOrientations, setGroupOrientations] = useState<Record<string, FrontOrientation>>({});
     const onReport = useCallback((name: string, report: string) => {
         setReports(previous => previous[name] === report ? previous : { ...previous, [name]: report });
         setReadabilityConfirmation(null);
@@ -282,8 +284,26 @@ export function MultipleFrontLabel({ products, identical = false }: { products: 
     const confirmationKey = canConfirmReadable ? JSON.stringify(currentReports.map(report => [report!.unit, report!.outer])) : null;
     const outerReadable = confirmationKey !== null && readabilityConfirmation === confirmationKey;
     const applicable = currentReports.filter(report => report !== null && report.outer.nutrients.length > 0);
-    const sizes = applicable.flatMap(report => report!.size ? [report!.size] : []);
-    const arrangement = complete && sizes.length === applicable.length && outerArea !== null
+    const groups = new Map<string, { names: string[]; report: MultipleReport }>();
+    if (complete && !identical) products.forEach((product, index) => {
+        const report = currentReports[index]!;
+        if (!report.outer.nutrients.length) return;
+        const key = JSON.stringify([report.outer.status, report.outer.nutrients]);
+        const existing = groups.get(key);
+        if (existing) existing.names.push(product.name);
+        else groups.set(key, { names: [product.name], report });
+    });
+    const equivalentGroups = [...groups.entries()].filter(([, group]) => group.names.length > 1);
+    const grouping = groupEquivalent && equivalentGroups.length > 0;
+    const selectedSizes = grouping ? [...groups.entries()].map(([key, group]) => {
+        if (group.names.length === 1) return group.report.size;
+        const dimensions = frontArtwork(group.report.outer, groupOrientations[key] ?? "vertical")?.dimensions;
+        if (!dimensions) return null;
+        try { return measureOuterIdentification(group.names.join(" / "), dimensions); }
+        catch { return null; }
+    }) : applicable.map(report => report!.size);
+    const sizes = selectedSizes.filter((size): size is FrontArtworkSize => size !== null);
+    const arrangement = complete && sizes.length === selectedSizes.length && outerArea !== null
         ? frontPanelArrangement(sizes, parseDecimal(availableWidth) ?? 0, parseDecimal(availableHeight) ?? 0, outerArea)
         : null;
     if (products.length < (identical ? 1 : 2)) return null;
@@ -310,6 +330,16 @@ export function MultipleFrontLabel({ products, identical = false }: { products: 
             {products.map(product => <FrontLabel key={product.name} data={product.data} multiple={{ name: product.name, identical, outerArea, outerPackaging: packaging, outerReadable, exemptionVersion, onReport }} />)}
             {!identical && <fieldset className="space-y-3 rounded-lg border p-3">
                 <legend className="px-1 text-sm font-medium">Encaixe simultâneo no painel externo</legend>
+                {equivalentGroups.length > 0 && <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={grouping} onChange={event => setGroupEquivalent(event.target.checked)} />
+                    Agrupar lupas externas equivalentes (art. 20, § 3º).
+                </label>}
+                {grouping && <div className="space-y-4 rounded-lg border p-3">
+                    <p className="text-sm">Alternativa agrupada: use uma lupa para cada grupo abaixo, identificando todos os alimentos correspondentes. Use as lupas individuais acima apenas para alimentos fora dos grupos.</p>
+                    {equivalentGroups.map(([key, group]) => <div key={key} className="space-y-2">
+                        <FrontResult decision={applyMultipleExemption(group.report.outer, "outer", outerReadable)} name={group.names.join(" / ")} scope="externa" selectedOrientation={groupOrientations[key] ?? "vertical"} onOrientationChange={orientation => setGroupOrientations(previous => ({ ...previous, [key]: orientation }))} />
+                    </div>)}
+                </div>}
                 <p className="text-xs text-slate-600">Meça um retângulo livre e contínuo na metade superior do painel. O cálculo inclui as identificações e todas as lupas aplicáveis, mesmo as opcionais, nas orientações escolhidas.</p>
                 <label className="block space-y-1 text-sm">Largura livre (mm)<Input inputMode="decimal" value={availableWidth} onChange={event => setAvailableWidth(event.target.value)} /></label>
                 <label className="block space-y-1 text-sm">Altura livre (mm)<Input inputMode="decimal" value={availableHeight} onChange={event => setAvailableHeight(event.target.value)} /></label>
