@@ -7,7 +7,7 @@
 ![Tailwind](https://img.shields.io/badge/TailwindCSS-4-blueviolet)
 [![wakatime](https://wakatime.com/badge/user/bdeb95f3-d0ba-450e-bb85-f5c3aa2006a7/project/171cc631-0b8b-4979-8880-4d125c3bb065.svg)](https://wakatime.com/badge/user/bdeb95f3-d0ba-450e-bb85-f5c3aa2006a7/project/171cc631-0b8b-4979-8880-4d125c3bb065)
 
-Aplicação web gratuita em desenvolvimento para cálculo e revisão de tabelas nutricionais, voltada a pequenos produtores e indústrias alimentícias. O perfil atual cobre os nutrientes obrigatórios de alimentos em geral e a avaliação de rotulagem frontal de produtos individuais e embalagens múltiplas de alimentos distintos de consumo independente.
+Aplicação web gratuita em desenvolvimento para cálculo e revisão de tabelas nutricionais, voltada a pequenos produtores e indústrias alimentícias. O perfil atual cobre os nutrientes obrigatórios de alimentos em geral e a avaliação de rotulagem frontal de produtos individuais e embalagens múltiplas de alimentos distintos de consumo independente ou unidades idênticas.
 
 
 
@@ -21,7 +21,7 @@ Aplicação web gratuita em desenvolvimento para cálculo e revisão de tabelas 
 - Exportação da tabela em SVG vetorial, PNG e PDF com dimensões físicas para revisão.
 - Seis modelos de tabela (vertical, horizontal, vertical quebrado, horizontal quebrado, agregado para alimentos distintos de consumo independente e linear quando elegível), com validação física pendente.
 - Avaliação frontal conforme RDC 429/2020, arts. 18–22, e IN 75/2020, Anexos XV–XVIII: limites por 100 g/ml, exceções, preparo e área do painel. No modelo agregado, cada alimento é avaliado para sua unidade e para a embalagem externa, com confirmação explícita das condições dos §§ 5º e 6º do art. 20.
-- A lupa externa é exportada separadamente com a identificação do alimento. A composição conjunta, as unidades idênticas e o encaixe simultâneo das lupas no painel externo exigem avaliação adicional.
+- A lupa externa é exportada separadamente com a identificação do alimento quando as unidades são distintas. Unidades de mesma natureza e valor nutricional usam uma única lupa externa, conforme art. 20, § 1º. A composição conjunta e o encaixe simultâneo das lupas no painel externo exigem avaliação adicional.
 - Exportação SVG da lupa frontal nas sete combinações de nutrientes, em duas orientações, com dimensões calculadas para revisão técnica.
 
 ## Estrutura principal do projeto

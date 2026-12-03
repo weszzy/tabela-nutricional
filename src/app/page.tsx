@@ -33,6 +33,7 @@ export default function Home() {
   const [heightText, setHeightText] = useState("");
   const [measured, setMeasured] = useState<CssSize | null>(null);
   const [aggregateMode, setAggregateMode] = useState(false);
+  const [identicalMode, setIdenticalMode] = useState(false);
   const [aggregateName, setAggregateName] = useState("");
   const [aggregateItems, setAggregateItems] = useState<AggregateProduct[]>([]);
   const [editingProduct, setEditingProduct] = useState<string | null>(null);
@@ -302,10 +303,12 @@ export default function Home() {
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base font-semibold text-slate-800">Embalagem múltipla</CardTitle>
-                  <CardDescription>Modelo agregado para alimentos distintos, consumidos separadamente (RDC 429, arts. 13 e 15).</CardDescription>
+                  <CardDescription>Escolha o enquadramento aplicável às unidades da embalagem (RDC 429, arts. 13, 15 e 20).</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={aggregateMode} onChange={event => setAggregateMode(event.target.checked)} />Confirmo que a embalagem contém alimentos distintos que não exigem consumo conjunto, no perfil de alimentos em geral.</label>
+                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={aggregateMode} onChange={event => { setAggregateMode(event.target.checked); if (event.target.checked) setIdenticalMode(false); }} />Confirmo que a embalagem contém alimentos distintos que não exigem consumo conjunto, no perfil de alimentos em geral.</label>
+                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={identicalMode} onChange={event => { setIdenticalMode(event.target.checked); if (event.target.checked) setAggregateMode(false); }} />Confirmo que a embalagem contém somente unidades de mesma natureza e valor nutricional.</label>
+                  {identicalMode && <p className="text-xs text-slate-600">Informe a composição por porção de referência e o número de porções na embalagem externa. A composição por 100 g/ml é comum a todas as unidades; avalie os painéis da unidade e do conjunto separadamente. Para a tabela da unidade, informe suas próprias porções por embalagem.</p>}
                   {aggregateMode && <>
                     <p className="text-xs text-slate-600">Preencha os dados da embalagem de cada unidade acima, identifique o alimento e adicione à tabela. Repita para os demais alimentos. Os valores adicionados são cópias dos dados preenchidos.</p>
                     <label className="block space-y-1 text-sm font-medium">Nome do alimento<Input value={aggregateName} onChange={event => setAggregateName(event.target.value)} maxLength={120} placeholder="Ex.: biscoito de aveia" /></label>
@@ -313,11 +316,11 @@ export default function Home() {
                     {editingProduct !== null && <Button type="button" variant="ghost" onClick={() => { setEditingProduct(null); setAggregateName(""); }} className="w-full">Cancelar edição</Button>}
                     {aggregateItems.length > 0 && <ul className="space-y-2">{aggregateItems.map(item => <li key={item.name} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm"><span className="min-w-0 break-words">{item.name}</span><div className="flex gap-1"><Button type="button" size="sm" variant="ghost" aria-label={`Editar ${item.name}`} disabled={editingProduct !== null} onClick={() => { form.reset(item.data); setAggregateName(item.name); setEditingProduct(item.name); }}>Editar</Button><Button type="button" size="sm" variant="ghost" aria-label={`Remover ${item.name}`} disabled={editingProduct !== null} onClick={() => setAggregateItems(previous => previous.filter(product => product.name !== item.name))}>Remover</Button></div></li>)}</ul>}
                     <p role="status" className="text-xs text-slate-600">{aggregateItems.length} alimento(s) adicionado(s). Adicione pelo menos dois para gerar a tabela agregada.</p>
-                    <p className="text-xs text-slate-600">Para consumo conjunto ou unidades idênticas, utilize uma tabela com a composição e porção aplicáveis. Ao alterar os alimentos da tabela agregada, a avaliação frontal deve ser refeita.</p>
+                    <p className="text-xs text-slate-600">Para consumo conjunto, utilize uma tabela com a composição e porção aplicáveis. Ao alterar os alimentos da tabela agregada, a avaliação frontal deve ser refeita.</p>
                   </>}
                 </CardContent>
               </Card>
-              {aggregateMode ? <MultipleFrontLabel key={JSON.stringify(aggregateItems)} products={aggregateItems} /> : <FrontLabel data={parsed.success ? parsed.data : null} />}
+              {aggregateMode ? <MultipleFrontLabel key={JSON.stringify(aggregateItems)} products={aggregateItems} /> : identicalMode ? (parsed.success ? <MultipleFrontLabel key={JSON.stringify(parsed.data)} identical products={[{ name: "Unidades idênticas", data: parsed.data }]} /> : <p role="status" className="text-sm text-slate-600">Preencha a composição válida para avaliar a rotulagem frontal das unidades idênticas.</p>) : <FrontLabel data={parsed.success ? parsed.data : null} />}
             </fieldset>
 
             {/* --- PREVIEW & AÇÕES */}

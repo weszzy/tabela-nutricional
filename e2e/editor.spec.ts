@@ -11,7 +11,7 @@ test("modelo agregado mantém valores independentes e exporta no mobile", async 
         "Gorduras Totais (g)": "3", "Gorduras Saturadas (g)": "1", "Gorduras Trans (g)": "0", "Sódio (mg)": "20",
     };
     for (const [label, value] of Object.entries(values)) await page.getByLabel(label, { exact: true }).fill(value);
-    await page.getByRole("checkbox", { name: /Confirmo que a embalagem/ }).check();
+    await page.getByRole("checkbox", { name: /alimentos distintos que não exigem consumo conjunto/ }).check();
     const name = page.getByLabel("Nome do alimento");
     const add = page.getByRole("button", { name: "Adicionar alimento à tabela" });
     const svg = page.getByRole("button", { name: "Baixar SVG", exact: true });
@@ -84,6 +84,43 @@ test("modelo agregado mantém valores independentes e exporta no mobile", async 
     expect(externalSvg).toContain(">Bolo</text>");
     expect(externalSvg).toMatch(/width="[\d.]+mm" height="[\d.]+mm"/);
     await download.saveAs(testInfo.outputPath("aggregate-frontal-externa.svg"));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("embalagem de unidades idênticas gera uma lupa externa sem identificação individual", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const values = {
+        "Quantidade": "25", "Porções/Emb.": "4", "Medida Caseira (Texto)": "1 unidade",
+        "Valor Energético (kcal)": "100", "Carboidratos (g)": "10", "Açúcares Totais (g)": "5",
+        "Açúcares Adic. (g)": "2", "Fibras Alimentares (g)": "1", "Proteínas (g)": "2",
+        "Gorduras Totais (g)": "3", "Gorduras Saturadas (g)": "1", "Gorduras Trans (g)": "0", "Sódio (mg)": "150",
+    };
+    const mode = page.getByRole("checkbox", { name: /somente unidades de mesma natureza/ });
+    await mode.check();
+    await expect(page.getByText("Preencha a composição válida para avaliar", { exact: false })).toBeVisible();
+    for (const [label, value] of Object.entries(values)) await page.getByLabel(label, { exact: true }).fill(value);
+    await page.getByLabel("Forma de comercialização da embalagem externa").selectOption("retail");
+    await page.getByLabel("Área do painel principal externo (cm²)").fill("100");
+    const region = page.getByRole("region", { name: "Avaliação frontal de Unidades idênticas" });
+    await region.getByLabel("Categoria do alimento").selectOption("general");
+    await region.getByLabel("Forma de comercialização da unidade").selectOption("retail");
+    await region.getByLabel("Forma de consumo").selectOption("asSold");
+    await region.getByLabel("Área do painel principal da unidade (cm²)").fill("100");
+    const unit = region.getByRole("region", { name: "Lupa na unidade" });
+    const outer = region.getByRole("region", { name: "Lupa na embalagem externa" });
+    await expect(unit.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await expect(outer.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await expect(outer.getByRole("img")).toHaveCount(1);
+    const [download] = await Promise.all([page.waitForEvent("download"), outer.getByRole("button", { name: "Baixar lupa SVG" }).click()]);
+    const svg = await readFile(await download.path(), "utf8");
+    expect(svg).not.toContain(">Unidades idênticas</text>");
+    await region.getByRole("checkbox", { name: /esta unidade não pode/ }).check();
+    await expect(unit.getByText("Opcional", { exact: true })).toBeVisible();
+    await expect(outer.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await page.getByRole("checkbox", { name: /alimentos distintos que não exigem/ }).check();
+    await expect(mode).not.toBeChecked();
+    await expect(outer).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

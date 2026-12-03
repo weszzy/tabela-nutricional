@@ -48,7 +48,7 @@ describe("Editor e exportação", () => {
     it("adiciona, edita e remove alimentos distintos antes de exportar o modelo agregado", async () => {
         render(<Home />);
         fill();
-        fireEvent.click(screen.getByRole("checkbox", { name: /Confirmo que a embalagem/ }));
+        fireEvent.click(screen.getByRole("checkbox", { name: /alimentos distintos que não exigem consumo conjunto/ }));
         const name = screen.getByLabelText("Nome do alimento");
         const add = screen.getByRole("button", { name: "Adicionar alimento à tabela" });
         fireEvent.change(name, { target: { value: "Biscoito" } });

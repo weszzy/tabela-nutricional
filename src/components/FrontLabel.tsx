@@ -50,7 +50,7 @@ function identifyOuterArtwork(svg: Element, name: string, dimensions: { widthMm:
     return output;
 }
 
-function FrontResult({ decision, name, scope }: { decision: FrontDecision; name?: string; scope?: "externa" | "unidade" }) {
+function FrontResult({ decision, name, scope, identify = true }: { decision: FrontDecision; name?: string; scope?: "externa" | "unidade"; identify?: boolean }) {
     const [orientation, setOrientation] = useState<FrontOrientation>("vertical");
     const [exporting, setExporting] = useState(false);
     const art = frontArtwork(decision, orientation);
@@ -67,7 +67,7 @@ function FrontResult({ decision, name, scope }: { decision: FrontDecision; name?
             if (svg.localName !== "svg" || svg.namespaceURI !== "http://www.w3.org/2000/svg") throw new Error("Modelo inválido");
             svg.setAttribute("width", `${dimensions.widthMm.toFixed(4)}mm`);
             svg.setAttribute("height", `${dimensions.heightMm.toFixed(4)}mm`);
-            const output = name && scope === "externa" ? identifyOuterArtwork(svg, name, dimensions) : svg;
+            const output = name && scope === "externa" && identify ? identifyOuterArtwork(svg, name, dimensions) : svg;
             if (output !== svg && Number.parseFloat(output.getAttribute("width")!) * Number.parseFloat(output.getAttribute("height")!) / 100 > decision.panelArea! / 2) {
                 throw new Error("A lupa identificada excede a metade superior do painel externo.");
             }
@@ -97,12 +97,12 @@ function FrontResult({ decision, name, scope }: { decision: FrontDecision; name?
                     <select className={selectClass} value={orientation} onChange={event => setOrientation(event.target.value as FrontOrientation)}><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select>
                 </label>
                 <div className="bg-slate-100 rounded-lg p-4 flex flex-col items-center gap-1">
-                    {name && scope === "externa" && <p className="text-sm font-semibold break-all text-center">{name}</p>}
+                    {name && scope === "externa" && identify && <p className="text-sm font-semibold break-all text-center">{name}</p>}
                     {/* Static regulatory artwork is local, vector and deliberately not optimized to a raster. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={art.path} alt={`Alto em ${decision.nutrients.map(key => criticalLabels[key]).join(", ")}`} className="max-w-full max-h-56 w-auto h-auto" />
                 </div>
-                {name && scope === "externa" && <p className="text-xs text-slate-600">O arquivo inclui a identificação acima da lupa, fora do modelo oficial. Confira o espaço adicional no painel.</p>}
+                {name && scope === "externa" && identify && <p className="text-xs text-slate-600">O arquivo inclui a identificação acima da lupa, fora do modelo oficial. Confira o espaço adicional no painel.</p>}
                 {dimensions && <p className="text-xs text-slate-700">Dimensões calculadas para revisão: {format(dimensions.widthMm)} × {format(dimensions.heightMm)} mm; fonte equivalente a {format(dimensions.fontPt)} pt.{decision.targetArea !== null ? ` Ocupação de referência: ${format(decision.occupancyPercent!)}%; área do modelo após limites de fonte: ${format(dimensions.actualArea)} cm².` : " Painel inferior a 35 cm²: dimensão de referência, confirme a adequação."}</p>}
                 <p className="text-xs text-slate-600">Posicione na metade superior do painel principal, em superfície contínua e com a mesma orientação das demais informações (RDC 429, art. 21). Valide as dimensões e a impressão em preto sobre branco.</p>
                 {dimensions && !fitsArea && <p role="alert" className="text-xs text-amber-800">A dimensão de referência da lupa excede a metade superior do painel. Avalie o espaço e o modelo com o responsável técnico antes de exportar.</p>}
@@ -113,6 +113,7 @@ function FrontResult({ decision, name, scope }: { decision: FrontDecision; name?
 
 type MultiplePlacement = {
     name: string;
+    identical?: boolean;
     outerArea: number | null;
     outerPackaging: FrontContext["packaging"];
     outerReadable: boolean;
@@ -217,22 +218,22 @@ export function FrontLabel({ data, multiple }: { data: NutriFormData | null; mul
                 Confirmo que esta unidade não pode ser ofertada separadamente e que sua lupa consta na embalagem externa (art. 20, § 6º).
             </label>}
             <FrontResult decision={unitDecision} name={multiple?.name} scope={multiple ? "unidade" : undefined} />
-            {outerDecision && <FrontResult decision={outerDecision} name={multiple?.name} scope="externa" />}
+            {outerDecision && <FrontResult decision={outerDecision} name={multiple?.name} scope="externa" identify={!multiple?.identical} />}
             <a className="text-xs underline text-slate-600" href="https://www.gov.br/anvisa/pt-br/assuntos/alimentos/rotulagem/rotulagem-nutricional/" target="_blank" rel="noreferrer">Fonte: RDC 429, arts. 18–22; IN 75, Anexos XV–XVIII (Anvisa)</a>
         </CardContent>
     </Card>;
 }
 
-export function MultipleFrontLabel({ products }: { products: readonly AggregateProduct[] }) {
+export function MultipleFrontLabel({ products, identical = false }: { products: readonly AggregateProduct[]; identical?: boolean }) {
     const [areaText, setAreaText] = useState("");
     const [packaging, setPackaging] = useState<FrontContext["packaging"]>("");
     const [outerReadable, setOuterReadable] = useState(false);
     const [exemptionVersion, setExemptionVersion] = useState(0);
-    if (products.length < 2) return null;
+    if (products.length < (identical ? 1 : 2)) return null;
     return <Card className="border-slate-200 shadow-sm">
         <CardHeader>
             <CardTitle className="text-base font-semibold">Rotulagem frontal da embalagem múltipla</CardTitle>
-            <CardDescription>Alimentos distintos de consumo independente. Avalie cada unidade e a embalagem externa (RDC 429, art. 20).</CardDescription>
+            <CardDescription>{identical ? "Unidades de mesma natureza e valor nutricional. Avalie a unidade e gere uma única lupa para a embalagem externa (RDC 429, art. 20, § 1º)." : "Alimentos distintos de consumo independente. Avalie cada unidade e a embalagem externa (RDC 429, art. 20)."}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             <label className="block space-y-1 text-sm font-medium">Forma de comercialização da embalagem externa
@@ -247,8 +248,8 @@ export function MultipleFrontLabel({ products }: { products: readonly AggregateP
                 <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={outerReadable} onChange={event => { setOuterReadable(event.target.checked); setExemptionVersion(previous => previous + 1); }} />
                 Confirmo que todas as lupas aplicáveis nos rótulos das unidades podem ser lidas sem abrir a embalagem externa (art. 20, § 5º).
             </label>
-            <p className="text-xs text-slate-600">As lupas externas são identificadas por alimento e exportadas separadamente. Confira o encaixe simultâneo de todas as lupas e identificações na metade superior do painel. A confirmação deve refletir a embalagem real.</p>
-            {products.map(product => <FrontLabel key={product.name} data={product.data} multiple={{ name: product.name, outerArea: parseDecimal(areaText), outerPackaging: packaging, outerReadable, exemptionVersion }} />)}
+            <p className="text-xs text-slate-600">{identical ? "A lupa externa representa todas as unidades idênticas. Confira a aplicação na embalagem real." : "As lupas externas são identificadas por alimento e exportadas separadamente. Confira o encaixe simultâneo de todas as lupas e identificações na metade superior do painel. A confirmação deve refletir a embalagem real."}</p>
+            {products.map(product => <FrontLabel key={product.name} data={product.data} multiple={{ name: product.name, identical, outerArea: parseDecimal(areaText), outerPackaging: packaging, outerReadable, exemptionVersion }} />)}
         </CardContent>
     </Card>;
 }
