@@ -13,7 +13,7 @@ import { nutriSchema, NutriFormData, NutriFormInput } from "@/lib/schema";
 import { aggregateProduct, canUseAggregate, canUseLayout, combineProducts, layouts, prepareLabelData, type AggregateProduct, type LabelLayout } from "@/lib/label-layout";
 import { DEFAULT_PRINT_SETTINGS, PRINT_DENSITIES, measureLabel, parsePrintDimension, rasterSize, resolvePrintGeometry, type CssSize, type PrintDpi, type PrintGeometry } from "@/lib/print-geometry";
 import { AggregateNutritionalTable, NutritionalTable } from "@/components/NutritionalTable";
-import { FrontLabel, MultipleFrontLabel } from "@/components/FrontLabel";
+import { CombinedFrontLabel, FrontLabel, MultipleFrontLabel } from "@/components/FrontLabel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
@@ -339,7 +339,7 @@ export default function Home() {
                   </>}
                 </CardContent>
               </Card>
-              {aggregateMode ? <MultipleFrontLabel key={JSON.stringify(aggregateItems)} products={aggregateItems} /> : identicalMode ? (parsed.success ? <MultipleFrontLabel key={JSON.stringify(parsed.data)} identical products={[{ name: "Unidades idênticas", data: parsed.data }]} /> : <p role="status" className="text-sm text-slate-600">Preencha a composição válida para avaliar a rotulagem frontal das unidades idênticas.</p>) : combinedMode ? <div className="space-y-4"><p className="text-xs text-slate-600">Avalie cada unidade e a combinação na embalagem externa (RDC 429, art. 20, § 4º). As dispensas específicas dos §§ 5º e 6º exigem confirmação da arte e da embalagem real.</p>{aggregateItems.map(item => <FrontLabel key={JSON.stringify(item)} data={item.data} placement={{ name: item.name, scope: "unidade" }} />)}{combined?.data && <FrontLabel key={JSON.stringify(combined.data)} data={combined.data} placement={{ name: "Combinação", scope: "externa" }} />}</div> : <FrontLabel data={parsed.success ? parsed.data : null} />}
+              {aggregateMode ? <MultipleFrontLabel key={JSON.stringify(aggregateItems)} products={aggregateItems} /> : identicalMode ? (parsed.success ? <MultipleFrontLabel key={JSON.stringify(parsed.data)} identical products={[{ name: "Unidades idênticas", data: parsed.data }]} /> : <p role="status" className="text-sm text-slate-600">Preencha a composição válida para avaliar a rotulagem frontal das unidades idênticas.</p>) : combinedMode ? <CombinedFrontLabel key={JSON.stringify([aggregateItems, combined?.data])} products={aggregateItems} combined={combined?.data ?? null} /> : <FrontLabel data={parsed.success ? parsed.data : null} />}
             </fieldset>
 
             {/* --- PREVIEW & AÇÕES */}

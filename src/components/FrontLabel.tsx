@@ -142,7 +142,16 @@ function hasSizedArtwork(decision: FrontDecision | null): boolean {
     });
 }
 
-type StandalonePlacement = { name: string; scope: "externa" | "unidade" };
+type StandaloneReport = { decision: FrontDecision; orientation: FrontOrientation };
+type StandalonePlacement = {
+    name: string;
+    scope: "externa" | "unidade";
+    id: string;
+    onReport: (id: string, report: string) => void;
+    exempt: boolean;
+    canConfirmUnit?: boolean;
+    onConfirmUnit?: (confirmed: boolean) => void;
+};
 
 export function FrontLabel({ data, multiple, placement }: { data: NutriFormData | null; multiple?: MultiplePlacement; placement?: StandalonePlacement }) {
     const [context, setContext] = useState<FrontContext>(emptyFrontContext);
@@ -151,6 +160,7 @@ export function FrontLabel({ data, multiple, placement }: { data: NutriFormData 
     const [preparedValues, setPreparedValues] = useState(emptyPreparedValues);
     const [unitExemptionVersion, setUnitExemptionVersion] = useState<number | null>(null);
     const [outerOrientation, setOuterOrientation] = useState<FrontOrientation>("vertical");
+    const [unitOrientation, setUnitOrientation] = useState<FrontOrientation>("vertical");
     const completeContext = { ...context, preparedComposition: {
         unit: preparedUnit,
         nutrients: { acucaresAdicionados: parseDecimal(preparedValues.acucaresAdicionados), gordurasSaturadas: parseDecimal(preparedValues.gordurasSaturadas), sodio: parseDecimal(preparedValues.sodio) },
@@ -162,12 +172,18 @@ export function FrontLabel({ data, multiple, placement }: { data: NutriFormData 
     const outerDecision = rawOuterDecision && multiple ? applyMultipleExemption(rawOuterDecision, "outer", multiple.outerReadable && hasSizedArtwork(decision)) : null;
     const canConfirmUnitExemption = !!multiple && !multiple.outerReadable && decision.status === "obrigatoria" && hasSizedArtwork(rawOuterDecision);
     const unitExempt = canConfirmUnitExemption && unitExemptionVersion === multiple?.exemptionVersion;
-    const unitDecision = applyMultipleExemption(decision, "unit", unitExempt);
+    const unitDecision = applyMultipleExemption(decision, placement?.scope === "externa" ? "outer" : "unit", unitExempt || !!placement?.exempt);
     const name = multiple?.name ?? placement?.name;
     const scope = multiple ? "unidade" : placement?.scope;
     const reportName = multiple?.name;
     const reportToParent = multiple?.onReport;
     const reportIdentity = multiple?.identical;
+    const standaloneId = placement?.id;
+    const standaloneReport = placement?.onReport;
+    const standaloneKey = placement ? JSON.stringify({ decision, orientation: unitOrientation }) : null;
+    useEffect(() => {
+        if (standaloneId && standaloneReport && standaloneKey) standaloneReport(standaloneId, standaloneKey);
+    }, [standaloneId, standaloneReport, standaloneKey]);
     const decisionKey = rawOuterDecision ? JSON.stringify({ unit: decision, outer: rawOuterDecision, orientation: outerOrientation }) : null;
     useEffect(() => {
         if (!reportName || !reportToParent || !decisionKey) return;
@@ -253,11 +269,60 @@ export function FrontLabel({ data, multiple, placement }: { data: NutriFormData 
                 <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={unitExempt} disabled={!canConfirmUnitExemption} onChange={event => setUnitExemptionVersion(event.target.checked ? multiple.exemptionVersion : null)} />
                 Confirmo que esta unidade não pode ser ofertada separadamente e que sua lupa consta na embalagem externa (art. 20, § 6º).
             </label>}
-            <FrontResult decision={unitDecision} name={name} scope={scope} identify={false} />
+            {placement?.scope === "unidade" && <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={placement.exempt} disabled={!placement.canConfirmUnit} onChange={event => placement.onConfirmUnit?.(event.target.checked)} />
+                Confirmo que esta unidade não pode ser ofertada separadamente e que sua lupa consta na embalagem externa (art. 20, § 6º).
+            </label>}
+            <FrontResult decision={unitDecision} name={name} scope={scope} identify={false} selectedOrientation={unitOrientation} onOrientationChange={setUnitOrientation} />
             {outerDecision && <FrontResult decision={outerDecision} name={multiple?.name} scope="externa" identify={!multiple?.identical} selectedOrientation={outerOrientation} onOrientationChange={setOuterOrientation} />}
             <a className="text-xs underline text-slate-600" href="https://www.gov.br/anvisa/pt-br/assuntos/alimentos/rotulagem/rotulagem-nutricional/" target="_blank" rel="noreferrer">Fonte: RDC 429, arts. 18–22; IN 75, Anexos XV–XVIII (Anvisa)</a>
         </CardContent>
     </Card>;
+}
+
+function selectedArtworkFits(report: StandaloneReport): boolean {
+    const dimensions = frontArtwork(report.decision, report.orientation)?.dimensions;
+    return !!dimensions && report.decision.panelArea !== null && dimensions.actualArea <= report.decision.panelArea / 2;
+}
+
+export function CombinedFrontLabel({ products, combined }: { products: readonly AggregateProduct[]; combined: NutriFormData | null }) {
+    const [reports, setReports] = useState<Record<string, string>>({});
+    const [outerConfirmation, setOuterConfirmation] = useState(false);
+    const [unitConfirmations, setUnitConfirmations] = useState<Record<string, boolean>>({});
+    const onReport = useCallback((id: string, report: string) => {
+        setReports(previous => previous[id] === report ? previous : { ...previous, [id]: report });
+        setOuterConfirmation(false);
+        setUnitConfirmations({});
+    }, []);
+    const getReport = (id: string): StandaloneReport | null => Object.hasOwn(reports, id) ? JSON.parse(reports[id]) : null;
+    const units = products.map((_, index) => getReport(`unit-${index}`));
+    const outer = getReport("outer");
+    const complete = !!combined && !!outer && outer.decision.status !== "indeterminada" && units.every(report => report && report.decision.status !== "indeterminada");
+    const canConfirmOuter = complete && outer.decision.status === "obrigatoria" &&
+        units.every(report => !report!.decision.nutrients.length || selectedArtworkFits(report!)) &&
+        outer.decision.nutrients.every(nutrient => units.some(report => report!.decision.nutrients.includes(nutrient)));
+    const outerExempt = canConfirmOuter && outerConfirmation;
+    const canConfirmUnit = (report: StandaloneReport | null) => complete && !outerExempt && !!report &&
+        report.decision.status === "obrigatoria" && selectedArtworkFits(outer) &&
+        report.decision.nutrients.length === outer.decision.nutrients.length &&
+        report.decision.nutrients.every(nutrient => outer.decision.nutrients.includes(nutrient));
+
+    return <div className="space-y-4">
+        <p className="text-xs text-slate-600">Avalie cada unidade e a combinação na embalagem externa (RDC 429, art. 20, § 4º).</p>
+        {combined && <div className="space-y-2 rounded-lg border p-3">
+            <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={outerExempt} disabled={!canConfirmOuter} onChange={event => { setOuterConfirmation(event.target.checked); setUnitConfirmations({}); }} />
+                Confirmo que todas as lupas aplicáveis nas unidades podem ser lidas sem abrir a embalagem externa (art. 20, § 5º).
+            </label>
+            <p className="text-xs text-slate-600">A dispensa externa exige avaliação de todas as unidades, arte dimensionável e cobertura dos nutrientes críticos da combinação pelas lupas visíveis. A dispensa individual exige que a lupa externa represente a mesma combinação de nutrientes da unidade. Divergências exigem avaliação técnica específica antes da dispensa.</p>
+        </div>}
+        {products.map((item, index) => {
+            const id = `unit-${index}`;
+            const eligible = canConfirmUnit(units[index]);
+            return <FrontLabel key={id} data={item.data} placement={{ name: item.name, scope: "unidade", id, onReport, canConfirmUnit: eligible, exempt: eligible && !!unitConfirmations[id], onConfirmUnit: confirmed => setUnitConfirmations(previous => ({ ...previous, [id]: confirmed })) }} />;
+        })}
+        {combined && <FrontLabel data={combined} placement={{ name: "Combinação", scope: "externa", id: "outer", onReport, exempt: outerExempt }} />}
+    </div>;
 }
 
 export function MultipleFrontLabel({ products, identical = false }: { products: readonly AggregateProduct[]; identical?: boolean }) {
