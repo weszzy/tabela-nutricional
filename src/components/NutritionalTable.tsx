@@ -20,7 +20,8 @@ type Nutrient = typeof nutrients[number];
 type Declarations = ReturnType<typeof calcularDeclaracoes>;
 
 const footnote = "*Percentual de valores diários fornecidos pela porção.";
-const cell = "border-l border-black px-1.5 text-center whitespace-nowrap";
+const cellBase = "border-black px-1.5 text-center whitespace-nowrap";
+const cell = `border-l ${cellBase}`;
 
 export const AggregateNutritionalTable = memo(function AggregateNutritionalTable({ products, id, confirmed }: { products: readonly AggregateProduct[]; id?: string; confirmed: boolean }) {
     const prepared = useMemo(() => products.map(({ name, data }) => ({
@@ -46,8 +47,8 @@ export const AggregateNutritionalTable = memo(function AggregateNutritionalTable
                         </Fragment>)}
                     </tr>
                     <tr>
-                        {prepared.map(({ name, data }) => <Fragment key={name}>
-                            <th scope="col" className={`${cell} ${line}`}>100 {data!.porcaoUnidade}</th>
+                        {prepared.map(({ name, data }, index) => <Fragment key={name}>
+                            <th scope="col" className={`${index > 0 ? cellBase : cell} ${line}`}>100 {data!.porcaoUnidade}</th>
                             <th scope="col" className={`${cell} ${line}`}>{formatPortionQuantity(data!.porcaoQtd)} {data!.porcaoUnidade}</th>
                             <th scope="col" className={`${cell} ${line}`}>%VD*</th>
                         </Fragment>)}
@@ -60,7 +61,7 @@ export const AggregateNutritionalTable = memo(function AggregateNutritionalTable
                             <th scope="row" className={`${rowLine} pr-1 py-[1px] text-left font-normal whitespace-nowrap ${rowIndex === 0 ? "border-t border-black" : ""}`} style={{ paddingLeft: `${indent * 0.55}em` }}>{label} ({unit})</th>
                             {prepared.map(({ name, declarations }, index) => <Fragment key={name}>
                                 {index > 0 && <td className="w-[1.5mm] min-w-[1.5mm]" />}
-                                <td className={`${cell} ${rowLine}`}>{declarations[key].por100}</td>
+                                <td className={`${index > 0 ? cellBase : cell} ${rowLine}`}>{declarations[key].por100}</td>
                                 <td className={`${cell} ${rowLine}`}>{declarations[key].porcao}</td>
                                 <td className={`${cell} ${rowLine}`}>{declarations[key].vd}</td>
                             </Fragment>)}
