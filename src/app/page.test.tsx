@@ -6,9 +6,10 @@ import Home from "./page";
 const mocks = vi.hoisted(() => ({
     png: vi.fn(),
     pdf: vi.fn(),
+    svg: vi.fn(),
 }));
 vi.mock("@/hooks/useExport", () => ({
-    useExport: () => ({ exportPNG: mocks.png, exportPDF: mocks.pdf, isExporting: false }),
+    useExport: () => ({ exportPNG: mocks.png, exportPDF: mocks.pdf, exportSVG: mocks.svg, isExporting: false }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -40,6 +41,7 @@ function fill() {
 
 const pngButton = () => screen.getByRole("button", { name: "Baixar PNG" }) as HTMLButtonElement;
 const pdfButton = () => screen.getByRole("button", { name: "Baixar PDF" }) as HTMLButtonElement;
+const svgButton = () => screen.getByRole("button", { name: /^Baixar SVG$/ }) as HTMLButtonElement;
 const table = () => document.getElementById("tabela-export");
 
 describe("Editor e exportação", () => {
@@ -47,6 +49,7 @@ describe("Editor e exportação", () => {
         render(<Home />);
         expect(pngButton().disabled).toBe(true);
         expect(pdfButton().disabled).toBe(true);
+        expect(svgButton().disabled).toBe(true);
         fireEvent.click(pngButton());
         fireEvent.click(pdfButton());
         expect(mocks.png).not.toHaveBeenCalled();
@@ -68,11 +71,13 @@ describe("Editor e exportação", () => {
         fireEvent.change(protein, { target: { value: "0" } });
         await waitFor(() => expect(pngButton().disabled).toBe(false));
         fireEvent.click(pngButton());
-        await waitFor(() => expect(mocks.png).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.png"));
+        await waitFor(() => expect(mocks.png).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.png", { page: null, dpi: 300 }));
         await waitFor(() => expect(pdfButton().disabled).toBe(false));
         fireEvent.click(pdfButton());
-        await waitFor(() => expect(mocks.pdf).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.pdf"));
+        await waitFor(() => expect(mocks.pdf).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.pdf", { page: null, dpi: 300 }));
         await waitFor(() => expect(pngButton().disabled).toBe(false));
+        fireEvent.click(svgButton());
+        await waitFor(() => expect(mocks.svg).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.svg", { page: null, dpi: 300 }));
     });
 
     it("atualiza erro de relação quando o campo total é corrigido", async () => {

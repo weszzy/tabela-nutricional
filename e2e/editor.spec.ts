@@ -155,3 +155,90 @@ test("classifica e exporta lupa vetorial apenas quando aplicável", async ({ pag
     await expect(page.getByText("Não aplicável", { exact: true })).toBeVisible();
     await expect(svgButton).toHaveCount(0);
 });
+
+function expectPhysicalPng(file: Buffer, width: number, height: number, dpi: number) {
+    expect(file.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(file.readUInt32BE(16)).toBe(Math.round(width / 25.4 * dpi));
+    expect(file.readUInt32BE(20)).toBe(Math.round(height / 25.4 * dpi));
+    let count = 0;
+    for (let offset = 8; offset + 12 <= file.length;) {
+        const length = file.readUInt32BE(offset);
+        if (file.toString("ascii", offset + 4, offset + 8) === "pHYs") {
+            expect(length).toBe(9);
+            expect(file.readUInt32BE(offset + 8)).toBe(Math.round(dpi / 0.0254));
+            expect(file.readUInt32BE(offset + 12)).toBe(Math.round(dpi / 0.0254));
+            expect(file[offset + 16]).toBe(1);
+            count++;
+        }
+        offset += length + 12;
+    }
+    expect(count).toBe(1);
+}
+
+test("exporta dimensões físicas, densidades e SVG seguro", async ({ page }, testInfo) => {
+    await page.goto("/");
+    const values = {
+        "Quantidade": "100", "Porções/Emb.": "4", "Medida Caseira (Texto)": "1 fatia",
+        "Valor Energético (kcal)": "100", "Carboidratos (g)": "20", "Açúcares Totais (g)": "5",
+        "Açúcares Adic. (g)": "0", "Fibras Alimentares (g)": "1", "Proteínas (g)": "2,5",
+        "Gorduras Totais (g)": "1", "Gorduras Saturadas (g)": "0", "Gorduras Trans (g)": "0", "Sódio (mg)": "0",
+    };
+    for (const [label, value] of Object.entries(values)) await page.getByLabel(label, { exact: true }).fill(value);
+    const png = page.getByRole("button", { name: "Baixar PNG", exact: true });
+    const pdf = page.getByRole("button", { name: "Baixar PDF", exact: true });
+    const svg = page.getByRole("button", { name: "Baixar SVG", exact: true });
+    const dpi = page.getByLabel("Resolução PNG/PDF (DPI)");
+    await expect(page.getByText(/^Arte: .* Página:/)).toBeVisible();
+    await page.getByLabel("Definir tamanho da página em milímetros").check();
+    const width = page.getByLabel("Largura da página (mm)");
+    const height = page.getByLabel("Altura da página (mm)");
+    await width.fill("1");
+    await height.fill("1");
+    for (const button of [png, pdf, svg]) await expect(button).toBeDisabled();
+    await expect(page.getByText(/^A página é menor que a arte/)).toBeVisible();
+    for (const [w, h] of [[80, 100], [100, 80]]) {
+        await width.fill(String(w));
+        await height.fill(String(h));
+        for (const density of [150, 300, 600]) {
+            await dpi.selectOption(String(density));
+            await expect(png).toBeEnabled();
+            const [download] = await Promise.all([page.waitForEvent("download"), png.click()]);
+            expectPhysicalPng(await readFile(await download.path()), w, h, density);
+            await download.saveAs(testInfo.outputPath(w + "x" + h + "-" + density + "dpi.png"));
+        }
+        await expect(pdf).toBeEnabled();
+        const [pdfDownload] = await Promise.all([page.waitForEvent("download"), pdf.click()]);
+        const bytes = await readFile(await pdfDownload.path());
+        const box = /\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(bytes.toString("latin1"));
+        expect(box).not.toBeNull();
+        expect((Number(box![3]) - Number(box![1])) * 25.4 / 72).toBeCloseTo(w, 2);
+        expect((Number(box![4]) - Number(box![2])) * 25.4 / 72).toBeCloseTo(h, 2);
+        await pdfDownload.saveAs(testInfo.outputPath("prova-" + w + "x" + h + "mm.pdf"));
+        await expect(svg).toBeEnabled();
+        const [svgDownload] = await Promise.all([page.waitForEvent("download"), svg.click()]);
+        const xml = await readFile(await svgDownload.path(), "utf8");
+        expect(xml).toContain('width="' + w + 'mm"');
+        expect(xml).toContain('height="' + h + 'mm"');
+        expect(xml).toContain("<text");
+        expect(xml).toContain("<rect");
+        expect(xml).not.toMatch(/<(?:script|foreignObject|image)\b/i);
+        await svgDownload.saveAs(testInfo.outputPath("prova-" + w + "x" + h + "mm.svg"));
+    }
+    await page.getByLabel("Medida Caseira (Texto)").fill("<script>alert(1)</script>");
+    await expect(svg).toBeEnabled();
+    const [safeDownload] = await Promise.all([page.waitForEvent("download"), svg.click()]);
+    const safeXml = await readFile(await safeDownload.path(), "utf8");
+    expect(safeXml).not.toMatch(/<script\b/i);
+    expect(safeXml).toContain("&lt;script&gt;");
+    await width.fill("500");
+    await height.fill("500");
+    await expect(png).toBeDisabled();
+    await expect(pdf).toBeDisabled();
+    await expect(svg).toBeEnabled();
+    await width.fill("100");
+    await height.fill("80");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await svg.scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: testInfo.outputPath("exportacao-mobile.png") });
+});

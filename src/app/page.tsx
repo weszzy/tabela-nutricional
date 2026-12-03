@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useForm, useWatch, Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,6 +11,7 @@ import { useExport } from "@/hooks/useExport";
 
 import { nutriSchema, NutriFormData, NutriFormInput } from "@/lib/schema";
 import { canUseLayout, layouts, prepareLabelData, type LabelLayout } from "@/lib/label-layout";
+import { DEFAULT_PRINT_SETTINGS, PRINT_DENSITIES, measureLabel, parsePrintDimension, rasterSize, resolvePrintGeometry, type CssSize, type PrintDpi, type PrintGeometry } from "@/lib/print-geometry";
 import { NutritionalTable } from "@/components/NutritionalTable";
 import { FrontLabel } from "@/components/FrontLabel";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,12 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 export default function Home() {
   const [layout, setLayout] = useState<LabelLayout>("vertical");
   const [compactationInsufficient, setCompactationInsufficient] = useState(false);
-  const { exportPNG, exportPDF, isExporting } = useExport();
+  const { exportPNG, exportPDF, exportSVG, isExporting } = useExport();
+  const [dpi, setDpi] = useState<PrintDpi>(DEFAULT_PRINT_SETTINGS.dpi);
+  const [customPage, setCustomPage] = useState(false);
+  const [widthText, setWidthText] = useState("");
+  const [heightText, setHeightText] = useState("");
+  const [measured, setMeasured] = useState<CssSize | null>(null);
 
   const form = useForm<NutriFormInput, unknown, NutriFormData>({
     resolver: zodResolver(nutriSchema),
@@ -55,9 +61,48 @@ export default function Home() {
   const data = snapshot?.data ?? (prepared && parsed.success ? parsed.data : null);
   const eligible = canUseLayout(layout, compactationInsufficient);
   const busy = snapshot !== null || isExporting;
+  const hasTable = data !== null;
+  const visibleLayout = snapshot?.layout ?? layout;
 
-  const handleExport = async (format: "PNG" | "PDF") => {
+  useEffect(() => {
+    if (!hasTable || typeof ResizeObserver === "undefined") return;
+    const element = document.getElementById("tabela-export");
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      const size = measureLabel(element);
+      setMeasured(previous => previous?.width === size.width && previous.height === size.height ? previous : size);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasTable, visibleLayout]);
+
+  const width = parsePrintDimension(widthText);
+  const height = parsePrintDimension(heightText);
+  const page = customPage && width !== null && height !== null ? { widthMm: width, heightMm: height } : null;
+  const pageValid = !customPage || page !== null;
+  let printError = pageValid ? "" : "Informe largura e altura válidas em milímetros.";
+  let rasterError = "";
+  let geometry: PrintGeometry | null = null;
+  if (hasTable && measured && pageValid) {
+    try {
+      geometry = resolvePrintGeometry(measured, page);
+    } catch (error) {
+      printError = error instanceof Error ? error.message : "Dimensões inválidas.";
+    }
+    if (geometry) {
+      try {
+        rasterSize(geometry.page, dpi);
+      } catch (error) {
+        rasterError = error instanceof Error ? error.message : "Resolução inválida.";
+      }
+    }
+  }
+  const exportDisabled = busy || !prepared || !eligible || !!printError;
+  const formatMm = (value: number) => value.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
+  const handleExport = async (format: "PNG" | "PDF" | "SVG") => {
     if (exportLock.current) return;
+    if (printError || (format !== "SVG" && rasterError)) return;
     const result = nutriSchema.safeParse(form.getValues());
     if (!result.success) {
       await form.trigger();
@@ -68,8 +113,10 @@ export default function Home() {
     exportLock.current = true;
     try {
       flushSync(() => setSnapshot({ data: result.data, layout }));
-      const filename = `tabela-${result.data.medidaCaseira}.${format.toLowerCase()}`;
-      await (format === "PNG" ? exportPNG : exportPDF)("tabela-export", filename);
+      const name = result.data.medidaCaseira.replace(/[<>:"/\\|?*]/g, "-").slice(0, 100);
+      const filename = `tabela-${name}.${format.toLowerCase()}`;
+      const exporter = { PNG: exportPNG, PDF: exportPDF, SVG: exportSVG }[format];
+      await exporter("tabela-export", filename, { page, dpi });
       toast.success(`${format} exportado com sucesso!`, { description: `Arquivo ${filename} foi baixado.` });
     } catch (err) {
       toast.error(`Erro ao exportar ${format}`, {
@@ -240,13 +287,39 @@ export default function Home() {
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base font-semibold text-slate-800">Exportar Arquivo</CardTitle>
-                  <CardDescription>Exporta somente a tabela nutricional. A lupa frontal, quando aplicável, tem exportação separada. Confira dimensões e legibilidade antes de imprimir.</CardDescription>
+                  <CardDescription>Exporte a tabela em tamanho físico. A lupa frontal tem exportação separada. As dimensões são referências para revisão técnica e impressão a 100%.</CardDescription>
                 </CardHeader>
-                <CardContent className="grid grid-cols-2 gap-3">
+                <CardContent className="space-y-4">
+                  <fieldset disabled={busy} className="space-y-3">
+                    <label className="block space-y-1 text-sm font-medium">Resolução PNG/PDF (DPI)
+                      <select className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" value={dpi} onChange={event => setDpi(Number(event.target.value) as PrintDpi)}>
+                        {PRINT_DENSITIES.map(value => <option key={value} value={value}>{value} DPI</option>)}
+                      </select>
+                    </label>
+                    <label className="flex items-start gap-2 text-sm">
+                      <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={customPage} onChange={event => {
+                        setCustomPage(event.target.checked);
+                        if (event.target.checked && geometry && !widthText && !heightText) {
+                          setWidthText(String(geometry.page.widthMm));
+                          setHeightText(String(geometry.page.heightMm));
+                        }
+                      }} />
+                      Definir tamanho da página em milímetros
+                    </label>
+                    {customPage && <div className="grid grid-cols-2 gap-3">
+                      <label className="block space-y-1 text-sm">Largura da página (mm)<Input inputMode="decimal" value={widthText} onChange={event => setWidthText(event.target.value)} /></label>
+                      <label className="block space-y-1 text-sm">Altura da página (mm)<Input inputMode="decimal" value={heightText} onChange={event => setHeightText(event.target.value)} /></label>
+                    </div>}
+                    <p className="text-xs text-slate-600">A arte preserva as fontes e linhas do modelo. Uma página maior adiciona margens sem ampliar ou reduzir a tabela. SVG mantém texto e geometria vetoriais.</p>
+                    {geometry && <p role="status" className="rounded-md bg-slate-50 p-3 text-xs text-slate-700">Arte: {formatMm(geometry.art.widthMm)} × {formatMm(geometry.art.heightMm)} mm. Página: {formatMm(geometry.page.widthMm)} × {formatMm(geometry.page.heightMm)} mm.</p>}
+                    {printError && <p role="alert" className="text-xs text-red-700">{printError}</p>}
+                    {rasterError && <p role="alert" className="text-xs text-amber-800">{rasterError}</p>}
+                  </fieldset>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <Button
                     type="button"
                     onClick={() => void handleExport("PNG")}
-                    disabled={busy || !prepared || !eligible}
+                    disabled={exportDisabled || !!rasterError}
                     className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium disabled:opacity-50"
                   >
                     {busy ? (
@@ -258,7 +331,7 @@ export default function Home() {
                   <Button
                     type="button"
                     onClick={() => void handleExport("PDF")}
-                    disabled={busy || !prepared || !eligible}
+                    disabled={exportDisabled || !!rasterError}
                     variant="outline"
                     className="w-full border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   >
@@ -268,13 +341,17 @@ export default function Home() {
                       <><FileText className="mr-2 h-4 w-4" /> Baixar PDF</>
                     )}
                   </Button>
+                  <Button type="button" onClick={() => void handleExport("SVG")} disabled={exportDisabled} variant="outline" className="col-span-2 w-full sm:col-span-1">
+                    <FileText className="mr-2 h-4 w-4" /> Baixar SVG
+                  </Button>
+                  </div>
                 </CardContent>
               </Card>
 
               <div className="bg-amber-50 border border-amber-100 rounded-lg p-3 flex gap-3 items-start">
                 <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <p className="text-xs text-amber-800 leading-relaxed">
-                  <strong>Atenção:</strong> Ferramenta em desenvolvimento para alimentos em geral, baseada na RDC 429/2020 e na IN 75/2020. A elegibilidade dos modelos e as dimensões de impressão ainda precisam ser verificadas. Sempre valide com um nutricionista técnico responsável antes de imprimir seus rótulos finais.
+                  <strong>Atenção:</strong> Ferramenta em desenvolvimento para alimentos em geral, baseada na RDC 429/2020 e na IN 75/2020. Verifique o enquadramento, as fontes disponíveis, a legibilidade e as dimensões reais após imprimir a 100%. Sempre valide com um nutricionista técnico responsável antes de imprimir seus rótulos finais.
                 </p>
               </div>
             </div>
