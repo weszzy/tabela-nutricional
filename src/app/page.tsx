@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useExport } from "@/hooks/useExport";
 
 import { nutriSchema, NutriFormData, NutriFormInput } from "@/lib/schema";
-import { aggregateProduct, canUseAggregate, canUseLayout, layouts, prepareLabelData, type AggregateProduct, type LabelLayout } from "@/lib/label-layout";
+import { aggregateProduct, canUseAggregate, canUseLayout, combineProducts, layouts, prepareLabelData, type AggregateProduct, type LabelLayout } from "@/lib/label-layout";
 import { DEFAULT_PRINT_SETTINGS, PRINT_DENSITIES, measureLabel, parsePrintDimension, rasterSize, resolvePrintGeometry, type CssSize, type PrintDpi, type PrintGeometry } from "@/lib/print-geometry";
 import { AggregateNutritionalTable, NutritionalTable } from "@/components/NutritionalTable";
 import { FrontLabel, MultipleFrontLabel } from "@/components/FrontLabel";
@@ -32,8 +32,14 @@ export default function Home() {
   const [widthText, setWidthText] = useState("");
   const [heightText, setHeightText] = useState("");
   const [measured, setMeasured] = useState<CssSize | null>(null);
-  const [aggregateMode, setAggregateMode] = useState(false);
-  const [identicalMode, setIdenticalMode] = useState(false);
+  const [packagingMode, setPackagingMode] = useState<"single" | "distinct" | "identical" | "combined">("single");
+  const aggregateMode = packagingMode === "distinct";
+  const identicalMode = packagingMode === "identical";
+  const combinedMode = packagingMode === "combined";
+  const multipleItemsMode = aggregateMode || combinedMode;
+  const [combinedUnit, setCombinedUnit] = useState<"" | "g" | "ml">("");
+  const [combinedQuantity, setCombinedQuantity] = useState("");
+  const [combinedMeasure, setCombinedMeasure] = useState("");
   const [aggregateName, setAggregateName] = useState("");
   const [aggregateItems, setAggregateItems] = useState<AggregateProduct[]>([]);
   const [editingProduct, setEditingProduct] = useState<string | null>(null);
@@ -63,18 +69,20 @@ export default function Home() {
   const [snapshot, setSnapshot] = useState<{ data: NutriFormData; layout: LabelLayout } | { aggregate: AggregateProduct[] } | null>(null);
   const exportLock = useRef(false);
   const prepared = parsed.success ? prepareLabelData(parsed.data) : null;
+  const combined = combinedMode ? combineProducts(aggregateItems, { unit: combinedUnit, quantity: combinedQuantity, measure: combinedMeasure }) : null;
+  const mixedUnits = new Set(aggregateItems.map(item => item.data.porcaoUnidade)).size > 1;
   const singleSnapshot = snapshot && "data" in snapshot ? snapshot : null;
   const aggregateSnapshot = snapshot && "aggregate" in snapshot ? snapshot.aggregate : null;
-  const data = singleSnapshot?.data ?? (prepared && parsed.success ? parsed.data : null);
+  const data = singleSnapshot?.data ?? (combinedMode ? combined?.data ?? null : prepared && parsed.success ? parsed.data : null);
   const eligible = canUseLayout(layout, compactationInsufficient);
   const busy = snapshot !== null || isExporting;
   const aggregate = aggregateSnapshot ?? aggregateItems;
   const aggregateReady = canUseAggregate(aggregate, aggregateMode);
   const hasTable = aggregateMode ? aggregateReady : data !== null;
   const visibleLayout = aggregateMode ? "aggregate" : singleSnapshot?.layout ?? layout;
-  const ready = aggregateMode ? aggregateReady && editingProduct === null : !!prepared && eligible;
+  const ready = aggregateMode ? aggregateReady && editingProduct === null : !!data && eligible && (!combinedMode || editingProduct === null);
 
-  const pendingProduct = aggregateMode && parsed.success ? aggregateProduct(aggregateName, parsed.data) : null;
+  const pendingProduct = multipleItemsMode && parsed.success ? aggregateProduct(aggregateName, parsed.data) : null;
   const addAggregateProduct = () => {
     const item = aggregateProduct(aggregateName, form.getValues());
     if (!item) return;
@@ -84,6 +92,9 @@ export default function Home() {
       return;
     }
     setAggregateItems(next);
+    setCombinedQuantity("");
+    setCombinedUnit("");
+    setCombinedMeasure("");
     setAggregateName("");
     setEditingProduct(null);
   };
@@ -143,18 +154,19 @@ export default function Home() {
       }
       return;
     }
-    const result = nutriSchema.safeParse(form.getValues());
+    const result = nutriSchema.safeParse(combinedMode ? combined?.data : form.getValues());
     if (!result.success) {
-      await form.trigger();
+      if (!combinedMode) await form.trigger();
       return;
     }
+    if (combinedMode && editingProduct !== null) return;
     const labelData = prepareLabelData(result.data);
     if (!labelData || !canUseLayout(layout, compactationInsufficient)) return;
     exportLock.current = true;
     try {
       flushSync(() => setSnapshot({ data: result.data, layout }));
       const name = result.data.medidaCaseira.replace(/[<>:"/\\|?*]/g, "-").slice(0, 100);
-      const filename = `tabela-${name}.${format.toLowerCase()}`;
+      const filename = `tabela-${combinedMode ? "combinada" : name}.${format.toLowerCase()}`;
       const exporter = { PNG: exportPNG, PDF: exportPDF, SVG: exportSVG }[format];
       await exporter("tabela-export", filename, { page, dpi });
       toast.success(`${format} exportado com sucesso!`, { description: `Arquivo ${filename} foi baixado.` });
@@ -306,21 +318,28 @@ export default function Home() {
                   <CardDescription>Escolha o enquadramento aplicável às unidades da embalagem (RDC 429, arts. 13, 15 e 20).</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={aggregateMode} onChange={event => { setAggregateMode(event.target.checked); if (event.target.checked) setIdenticalMode(false); }} />Confirmo que a embalagem contém alimentos distintos que não exigem consumo conjunto, no perfil de alimentos em geral.</label>
-                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={identicalMode} onChange={event => { setIdenticalMode(event.target.checked); if (event.target.checked) setAggregateMode(false); }} />Confirmo que a embalagem contém somente unidades de mesma natureza e valor nutricional.</label>
+                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={aggregateMode} onChange={event => setPackagingMode(event.target.checked ? "distinct" : "single")} />Confirmo que a embalagem contém alimentos distintos que não exigem consumo conjunto, no perfil de alimentos em geral.</label>
+                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={identicalMode} onChange={event => setPackagingMode(event.target.checked ? "identical" : "single")} />Confirmo que a embalagem contém somente unidades de mesma natureza e valor nutricional.</label>
+                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={combinedMode} onChange={event => setPackagingMode(event.target.checked ? "combined" : "single")} />Confirmo que a embalagem contém alimentos distintos que exigem consumo conjunto, no perfil de alimentos em geral.</label>
                   {identicalMode && <p className="text-xs text-slate-600">Informe a composição por porção de referência e o número de porções na embalagem externa. A composição por 100 g/ml é comum a todas as unidades; avalie os painéis da unidade e do conjunto separadamente. Para a tabela da unidade, informe suas próprias porções por embalagem.</p>}
-                  {aggregateMode && <>
+                  {multipleItemsMode && <>
                     <p className="text-xs text-slate-600">Preencha os dados da embalagem de cada unidade acima, identifique o alimento e adicione à tabela. Repita para os demais alimentos. Os valores adicionados são cópias dos dados preenchidos.</p>
                     <label className="block space-y-1 text-sm font-medium">Nome do alimento<Input value={aggregateName} onChange={event => setAggregateName(event.target.value)} maxLength={120} placeholder="Ex.: biscoito de aveia" /></label>
                     <Button type="button" variant="outline" disabled={!pendingProduct} onClick={addAggregateProduct} className="w-full">{editingProduct === null ? "Adicionar alimento à tabela" : "Salvar alterações do alimento"}</Button>
                     {editingProduct !== null && <Button type="button" variant="ghost" onClick={() => { setEditingProduct(null); setAggregateName(""); }} className="w-full">Cancelar edição</Button>}
-                    {aggregateItems.length > 0 && <ul className="space-y-2">{aggregateItems.map(item => <li key={item.name} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm"><span className="min-w-0 break-words">{item.name}</span><div className="flex gap-1"><Button type="button" size="sm" variant="ghost" aria-label={`Editar ${item.name}`} disabled={editingProduct !== null} onClick={() => { form.reset(item.data); setAggregateName(item.name); setEditingProduct(item.name); }}>Editar</Button><Button type="button" size="sm" variant="ghost" aria-label={`Remover ${item.name}`} disabled={editingProduct !== null} onClick={() => setAggregateItems(previous => previous.filter(product => product.name !== item.name))}>Remover</Button></div></li>)}</ul>}
-                    <p role="status" className="text-xs text-slate-600">{aggregateItems.length} alimento(s) adicionado(s). Adicione pelo menos dois para gerar a tabela agregada.</p>
-                    <p className="text-xs text-slate-600">Para consumo conjunto, utilize uma tabela com a composição e porção aplicáveis. Ao alterar os alimentos da tabela agregada, a avaliação frontal deve ser refeita.</p>
+                    {aggregateItems.length > 0 && <ul className="space-y-2">{aggregateItems.map(item => <li key={item.name} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm"><span className="min-w-0 break-words">{item.name}</span><div className="flex gap-1"><Button type="button" size="sm" variant="ghost" aria-label={`Editar ${item.name}`} disabled={editingProduct !== null} onClick={() => { form.reset(item.data); setAggregateName(item.name); setEditingProduct(item.name); }}>Editar</Button><Button type="button" size="sm" variant="ghost" aria-label={`Remover ${item.name}`} disabled={editingProduct !== null} onClick={() => { setAggregateItems(previous => previous.filter(product => product.name !== item.name)); setCombinedQuantity(""); setCombinedUnit(""); setCombinedMeasure(""); }}>Remover</Button></div></li>)}</ul>}
+                    <p role="status" className="text-xs text-slate-600">{aggregateItems.length} alimento(s) adicionado(s). Adicione pelo menos dois para gerar a tabela {combinedMode ? "combinada" : "agregada"}.</p>
+                    {combinedMode && <div className="space-y-3 rounded-md border p-3">
+                      <p className="text-xs text-slate-600">A porção combinada soma as porções declaradas de cada produto. Este cálculo considera uma unidade de cada alimento e requer números de porções compatíveis. Confirme a quantidade real na embalagem externa.</p>
+                      {mixedUnits && <><label className="block space-y-1 text-sm font-medium">Unidade da porção combinada<select className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" value={combinedUnit} onChange={event => { setCombinedUnit(event.target.value as "" | "g" | "ml"); setCombinedQuantity(""); }}><option value="">Selecione</option><option value="g">Gramas (g)</option><option value="ml">Mililitros (ml)</option></select></label><label className="block space-y-1 text-sm font-medium">Quantidade total medida da porção combinada<Input inputMode="decimal" value={combinedQuantity} onChange={event => setCombinedQuantity(event.target.value)} /></label></>}
+                      {aggregateItems.some(item => item.data.porcoesPorEmbalagem > 2) && <label className="block space-y-1 text-sm font-medium">Medida caseira da porção combinada<Input value={combinedMeasure} onChange={event => setCombinedMeasure(event.target.value)} placeholder="Ex.: 1 conjunto" /></label>}
+                      {combined?.error && <p role="status" className="text-xs text-slate-700">{combined.error}</p>}
+                    </div>}
+                    <p className="text-xs text-slate-600">Ao alterar os alimentos, a avaliação frontal deve ser refeita.</p>
                   </>}
                 </CardContent>
               </Card>
-              {aggregateMode ? <MultipleFrontLabel key={JSON.stringify(aggregateItems)} products={aggregateItems} /> : identicalMode ? (parsed.success ? <MultipleFrontLabel key={JSON.stringify(parsed.data)} identical products={[{ name: "Unidades idênticas", data: parsed.data }]} /> : <p role="status" className="text-sm text-slate-600">Preencha a composição válida para avaliar a rotulagem frontal das unidades idênticas.</p>) : <FrontLabel data={parsed.success ? parsed.data : null} />}
+              {aggregateMode ? <MultipleFrontLabel key={JSON.stringify(aggregateItems)} products={aggregateItems} /> : identicalMode ? (parsed.success ? <MultipleFrontLabel key={JSON.stringify(parsed.data)} identical products={[{ name: "Unidades idênticas", data: parsed.data }]} /> : <p role="status" className="text-sm text-slate-600">Preencha a composição válida para avaliar a rotulagem frontal das unidades idênticas.</p>) : combinedMode ? <div className="space-y-4"><p className="text-xs text-slate-600">Avalie cada unidade e a combinação na embalagem externa (RDC 429, art. 20, § 4º). As dispensas específicas dos §§ 5º e 6º exigem confirmação da arte e da embalagem real.</p>{aggregateItems.map(item => <FrontLabel key={JSON.stringify(item)} data={item.data} placement={{ name: item.name, scope: "unidade" }} />)}{combined?.data && <FrontLabel key={JSON.stringify(combined.data)} data={combined.data} placement={{ name: "Combinação", scope: "externa" }} />}</div> : <FrontLabel data={parsed.success ? parsed.data : null} />}
             </fieldset>
 
             {/* --- PREVIEW & AÇÕES */}
@@ -335,12 +354,12 @@ export default function Home() {
                 <input type="checkbox" className="mt-0.5 size-4 shrink-0" disabled={busy} checked={compactationInsufficient} onChange={event => { setCompactationInsufficient(event.target.checked); if (!event.target.checked && layout === "linear") setLayout("vertical"); }} />
                 Confirme somente se os modelos em grade, mesmo com os recursos de compactação permitidos, não couberem em uma superfície contínua da embalagem. Isso habilita o modelo linear (RDC 429, arts. 16 e 17).
               </label>
-              {parsed.success && parsed.data.porcoesPorEmbalagem <= 2 && <p role="status" className="text-xs text-slate-700">Embalagem individual: a porção e os nutrientes da tabela representam todo o conteúdo.</p>}
-              {parsed.success && !prepared && <p role="alert" className="text-xs text-red-700">Não foi possível preparar a declaração. Confira as quantidades e a medida caseira.</p>}</>}
+              {!combinedMode && parsed.success && parsed.data.porcoesPorEmbalagem <= 2 && <p role="status" className="text-xs text-slate-700">Embalagem individual: a porção e os nutrientes da tabela representam todo o conteúdo.</p>}
+              {!combinedMode && parsed.success && !prepared && <p role="alert" className="text-xs text-red-700">Não foi possível preparar a declaração. Confira as quantidades e a medida caseira.</p>}</>}
 
               <div className="bg-slate-100/80 rounded-xl p-4 border border-slate-200 shadow-inner min-h-[400px] overflow-auto">
                 <div className="w-max min-w-full flex justify-center items-center min-h-[366px]">
-                  {aggregateMode ? (aggregateReady ? <AggregateNutritionalTable products={aggregate} confirmed={aggregateMode} id="tabela-export" /> : <p role="status" className="max-w-[240px] p-6 text-center text-sm text-slate-600">Adicione pelo menos dois alimentos distintos para visualizar o modelo agregado.</p>) : data ? <NutritionalTable data={data} id="tabela-export" layout={singleSnapshot?.layout ?? layout} /> : <p role="status" className="max-w-[240px] p-6 text-center text-sm text-slate-600">Preencha todos os dados válidos. Informe 0 quando o nutriente for ausente.</p>}
+                  {aggregateMode ? (aggregateReady ? <AggregateNutritionalTable products={aggregate} confirmed={aggregateMode} id="tabela-export" /> : <p role="status" className="max-w-[240px] p-6 text-center text-sm text-slate-600">Adicione pelo menos dois alimentos distintos para visualizar o modelo agregado.</p>) : data ? <NutritionalTable data={data} id="tabela-export" layout={singleSnapshot?.layout ?? layout} /> : <p role="status" className="max-w-[240px] p-6 text-center text-sm text-slate-600">{combinedMode ? "Adicione os alimentos e confira os dados para visualizar a tabela combinada." : "Preencha todos os dados válidos. Informe 0 quando o nutriente for ausente."}</p>}
                 </div>
               </div>
 

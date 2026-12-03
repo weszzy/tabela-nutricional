@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateProduct, canUseAggregate, canUseLayout, formatHouseholdMeasure, formatPortionCount, prepareLabelData, layouts } from "./label-layout";
+import { aggregateProduct, canUseAggregate, canUseLayout, combineProducts, formatHouseholdMeasure, formatPortionCount, prepareLabelData, layouts } from "./label-layout";
 import { calcularDeclaracoes } from "./calculations";
 import type { NutriFormData } from "./schema";
 
@@ -20,6 +20,35 @@ describe("modelo agregado", () => {
         expect(canUseAggregate([first, { ...second, name: "BISCOITO DE AVEIA" }], true)).toBe(false);
         expect(aggregateProduct("", data)).toBeNull();
         expect(aggregateProduct("Outro", { ...data, sodio: -1 })).toBeNull();
+    });
+});
+
+describe("embalagem múltipla de consumo conjunto", () => {
+    const options = { unit: "" as const, quantity: "", measure: "1 conjunto" };
+    const yogurt = { name: "Leite fermentado", data: { ...data, porcaoQtd: 200, porcoesPorEmbalagem: 0.75, proteinas: 0.4 } };
+    const granola = { name: "Granola", data: { ...data, porcaoQtd: 20, porcoesPorEmbalagem: 1, proteinas: 0.2 } };
+
+    it("soma as porções efetivas do exemplo oficial, sem arredondar nutrientes intermediários", () => {
+        const result = combineProducts([yogurt, granola], options);
+        expect(result.data).toMatchObject({ porcaoQtd: 170, porcoesPorEmbalagem: 1, medidaCaseira: "1 embalagem", proteinas: 0.5, valorEnergetico: 175, sodio: 35 });
+        expect(calcularDeclaracoes(result.data!).valorEnergetico).toMatchObject({ por100: "103", porcao: "175" });
+    });
+
+    it("mantém uma porção de cada produto quando o número de porções é compatível", () => {
+        const result = combineProducts([{ ...yogurt, data: { ...yogurt.data, porcoesPorEmbalagem: 3 } }, { ...granola, data: { ...granola.data, porcoesPorEmbalagem: 3 } }], options);
+        expect(result.data).toMatchObject({ porcaoQtd: 220, porcoesPorEmbalagem: 3, medidaCaseira: "1 conjunto", proteinas: 0.6 });
+    });
+
+    it("exige quantidade medida quando as unidades de base são diferentes", () => {
+        const mixed = { ...yogurt, data: { ...yogurt.data, porcaoUnidade: "ml" as const } };
+        expect(combineProducts([mixed, granola], options).data).toBeNull();
+        expect(combineProducts([mixed, granola], { ...options, unit: "g", quantity: "175,5" }).data).toMatchObject({ porcaoQtd: 175.5, porcaoUnidade: "g", proteinas: 0.5 });
+        expect(combineProducts([mixed, granola], { ...options, unit: "g", quantity: "0" }).data).toBeNull();
+    });
+
+    it("não assume proporções quando as quantidades de porções divergem", () => {
+        expect(combineProducts([yogurt, { ...granola, data: { ...granola.data, porcoesPorEmbalagem: 3 } }], options).data).toBeNull();
+        expect(combineProducts([yogurt], options).data).toBeNull();
     });
 });
 

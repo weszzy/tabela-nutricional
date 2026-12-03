@@ -40,15 +40,23 @@ export function canUseLayout(layout: LabelLayout, compactationInsufficient: bool
 
 // Multiplica a representação decimal de entrada sem introduzir erro intermediário
 // de ponto flutuante (por exemplo, 0,1 × 0,2 deve resultar em 0,02).
+function decimalParts(n: number) {
+    const [mantissa, exponent = "0"] = String(n).split("e");
+    const [whole, fraction = ""] = mantissa.split(".");
+    return { coefficient: BigInt(whole + fraction), exponent: Number(exponent) - fraction.length };
+}
+
 function multiplyDecimal(a: number, b: number): number {
-    const parts = (n: number) => {
-        const [mantissa, exponent = "0"] = String(n).split("e");
-        const [whole, fraction = ""] = mantissa.split(".");
-        return { coefficient: BigInt(whole + fraction), exponent: Number(exponent) - fraction.length };
-    };
-    const left = parts(a);
-    const right = parts(b);
+    const left = decimalParts(a);
+    const right = decimalParts(b);
     return Number(`${left.coefficient * right.coefficient}e${left.exponent + right.exponent}`);
+}
+
+function sumDecimals(values: readonly number[]): number {
+    const parts = values.map(decimalParts);
+    const exponent = Math.min(...parts.map(part => part.exponent));
+    const coefficient = parts.reduce((sum, part) => sum + part.coefficient * BigInt(10) ** BigInt(part.exponent - exponent), BigInt(0));
+    return Number(`${coefficient}e${exponent}`);
 }
 
 function gcd(a: bigint, b: bigint): bigint {
@@ -84,6 +92,32 @@ export function prepareLabelData(input: NutriFormData): NutriFormData | null {
         data[nutrient] = multiplyDecimal(input[nutrient], multiplier);
     }
     return data.porcaoQtd > 0 && Object.values(data).every(value => typeof value !== "number" || Number.isFinite(value)) ? data : null;
+}
+
+type CombinedOptions = { unit: "" | "g" | "ml"; quantity: string; measure: string };
+type CombinedResult = { data: NutriFormData; error: null } | { data: null; error: string };
+
+// RDC 429, arts. 9 IV, 13 §3º e 20 §4º: soma das porções declaradas.
+export function combineProducts(products: readonly AggregateProduct[], options: CombinedOptions): CombinedResult {
+    if (!canUseAggregate(products, true)) return { data: null, error: "Adicione pelo menos dois alimentos distintos com dados válidos." };
+    const portions = products.map(product => prepareLabelData(product.data)!);
+    const counts = portions.map(portion => portion.porcoesPorEmbalagem <= 2 ? 1 : portion.porcoesPorEmbalagem);
+    if (!counts.every(count => count === counts[0])) return { data: null, error: "As unidades não têm o mesmo número de porções combináveis. Confira a quantidade de cada alimento no conjunto com o responsável técnico." };
+    const sameUnit = portions.every(portion => portion.porcaoUnidade === portions[0].porcaoUnidade);
+    if (!sameUnit && (!options.unit || !options.quantity.trim())) return { data: null, error: "Para combinar g e ml, informe a quantidade total medida da porção combinada e sua unidade." };
+    const composition = {
+        ...portions[0],
+        porcaoQtd: sameUnit ? sumDecimals(portions.map(portion => portion.porcaoQtd)) : options.quantity,
+        porcaoUnidade: sameUnit ? portions[0].porcaoUnidade : options.unit,
+        porcoesPorEmbalagem: counts[0],
+        medidaCaseira: counts[0] === 1 ? "1 embalagem" : options.measure,
+    };
+    for (const nutrient of Object.keys(LIMITES_NAO_SIGNIFICATIVOS) as (keyof typeof LIMITES_NAO_SIGNIFICATIVOS)[]) {
+        composition[nutrient] = sumDecimals(portions.map(portion => portion[nutrient]));
+    }
+    const parsed = nutriSchema.safeParse(composition);
+    if (!parsed.success || !prepareLabelData(parsed.data)) return { data: null, error: "Confira a quantidade total, a medida caseira e os nutrientes da combinação." };
+    return { data: parsed.data, error: null };
 }
 
 export function formatPortionQuantity(quantity: number): string {

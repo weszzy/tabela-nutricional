@@ -124,6 +124,64 @@ test("embalagem de unidades idênticas gera uma lupa externa sem identificação
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test("combina porções de alimentos distintos e avalia a lupa externa separadamente", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const values = {
+        "Quantidade": "200", "Porções/Emb.": "0,75", "Medida Caseira (Texto)": "1 copo",
+        "Valor Energético (kcal)": "100", "Carboidratos (g)": "10", "Açúcares Totais (g)": "5",
+        "Açúcares Adic. (g)": "2", "Fibras Alimentares (g)": "1", "Proteínas (g)": "2",
+        "Gorduras Totais (g)": "3", "Gorduras Saturadas (g)": "1", "Gorduras Trans (g)": "0", "Sódio (mg)": "20",
+    };
+    await page.getByRole("checkbox", { name: /alimentos distintos que exigem consumo conjunto/ }).check();
+    for (const [label, value] of Object.entries(values)) await page.getByLabel(label, { exact: true }).fill(value);
+    const name = page.getByLabel("Nome do alimento");
+    const add = page.getByRole("button", { name: "Adicionar alimento à tabela" });
+    const tableExport = page.getByRole("button", { name: "Baixar SVG", exact: true });
+    await name.fill("Leite fermentado");
+    await add.click();
+    await expect(tableExport).toBeDisabled();
+    await page.getByLabel("Quantidade", { exact: true }).fill("20");
+    await page.getByLabel("Porções/Emb.", { exact: true }).fill("1");
+    await page.getByLabel("Sódio (mg)", { exact: true }).fill("1200");
+    await name.fill("Granola");
+    await add.click();
+    const table = page.locator("#tabela-export");
+    await expect(table.getByText(/Porção: 170 g/)).toBeVisible();
+    await expect(table.getByRole("row", { name: /Valor energético/ }).locator("td")).toHaveText(["103", "175", "9"]);
+    const [tableDownload] = await Promise.all([page.waitForEvent("download"), tableExport.click()]);
+    expect(tableDownload.suggestedFilename()).toBe("tabela-combinada.svg");
+    for (const product of ["Leite fermentado", "Granola", "Combinação"]) {
+        const region = page.getByRole("region", { name: `Avaliação frontal de ${product}` });
+        await region.getByLabel("Categoria do alimento").selectOption("general");
+        await region.getByLabel(/Forma de comercialização/).selectOption("retail");
+        await region.getByLabel("Forma de consumo").selectOption("asSold");
+        await region.getByLabel(/Área do painel principal/).fill("100");
+    }
+    const outer = page.getByRole("region", { name: "Lupa na embalagem externa" });
+    await expect(outer.getByText("Obrigatória", { exact: true })).toBeVisible();
+    await expect(outer.getByText("Alto em: Sódio.")).toBeVisible();
+    const [lupa] = await Promise.all([page.waitForEvent("download"), outer.getByRole("button", { name: "Baixar lupa SVG" }).click()]);
+    expect(lupa.suggestedFilename()).toBe("rotulagem-frontal-externa-Combinação-vertical.svg");
+    expect(await readFile(await lupa.path(), "utf8")).not.toContain(">Combinação</text>");
+    await page.getByRole("button", { name: "Remover Granola" }).click();
+    await expect(tableExport).toBeDisabled();
+    await expect(outer).toHaveCount(0);
+    await page.getByLabel("Unidade", { exact: true }).click();
+    await page.getByRole("option", { name: "Mililitros (ml)" }).click();
+    await name.fill("Bebida");
+    await add.click();
+    await expect(tableExport).toBeDisabled();
+    await page.getByLabel("Unidade da porção combinada").selectOption("g");
+    await page.getByLabel("Quantidade total medida da porção combinada").fill("175,5");
+    await expect(table.getByText(/Porção: 175,5 g/)).toBeVisible();
+    await expect(tableExport).toBeEnabled();
+    await page.getByLabel("Unidade da porção combinada").selectOption("ml");
+    await expect(page.getByLabel("Quantidade total medida da porção combinada")).toHaveValue("");
+    await expect(tableExport).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test("bloqueia dados incompletos e inválidos e exporta arquivos válidos", async ({ page }, testInfo) => {
     const errors: string[] = [];
     const downloads: string[] = [];

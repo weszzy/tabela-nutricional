@@ -129,7 +129,9 @@ function hasSizedArtwork(decision: FrontDecision | null): boolean {
     });
 }
 
-export function FrontLabel({ data, multiple }: { data: NutriFormData | null; multiple?: MultiplePlacement }) {
+type StandalonePlacement = { name: string; scope: "externa" | "unidade" };
+
+export function FrontLabel({ data, multiple, placement }: { data: NutriFormData | null; multiple?: MultiplePlacement; placement?: StandalonePlacement }) {
     const [context, setContext] = useState<FrontContext>(emptyFrontContext);
     const [areaText, setAreaText] = useState("");
     const [preparedUnit, setPreparedUnit] = useState<PreparedComposition["unit"]>("");
@@ -147,10 +149,12 @@ export function FrontLabel({ data, multiple }: { data: NutriFormData | null; mul
     const canConfirmUnitExemption = !!multiple && !multiple.outerReadable && decision.status === "obrigatoria" && hasSizedArtwork(rawOuterDecision);
     const unitExempt = canConfirmUnitExemption && unitExemptionVersion === multiple?.exemptionVersion;
     const unitDecision = applyMultipleExemption(decision, "unit", unitExempt);
+    const name = multiple?.name ?? placement?.name;
+    const scope = multiple ? "unidade" : placement?.scope;
 
-    return <Card className="border-slate-200 shadow-sm" role={multiple ? "region" : undefined} aria-label={multiple ? `Avaliação frontal de ${multiple.name}` : undefined}>
+    return <Card className="border-slate-200 shadow-sm" role={name ? "region" : undefined} aria-label={name ? `Avaliação frontal de ${name}` : undefined}>
         <CardHeader>
-            <CardTitle className="text-base font-semibold">{multiple ? multiple.name : "Rotulagem nutricional frontal"}</CardTitle>
+            <CardTitle className="text-base font-semibold">{name ?? "Rotulagem nutricional frontal"}</CardTitle>
             <CardDescription>Descubra se o alimento precisa da lupa de alto conteúdo. A avaliação usa os valores informados, antes do arredondamento da tabela.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4" onChangeCapture={event => {
@@ -179,9 +183,9 @@ export function FrontLabel({ data, multiple }: { data: NutriFormData | null; mul
                     </select>
                 </label>)}
             </fieldset>}
-            <label className="block space-y-1 text-sm font-medium">{multiple ? "Forma de comercialização da unidade" : "Forma de comercialização"}
+            <label className="block space-y-1 text-sm font-medium">{scope === "unidade" ? "Forma de comercialização da unidade" : scope === "externa" ? "Forma de comercialização da embalagem externa" : "Forma de comercialização"}
                 <select className={selectClass} value={context.packaging} onChange={event => setContext(previous => ({ ...previous, packaging: event.target.value as FrontContext["packaging"] }))}>
-                    <option value="">Selecione</option><option value="retail">Embalado na ausência do consumidor</option><option value="request">Embalado no ponto de venda a pedido do consumidor</option><option value="ownStore">Preparado ou fracionado e vendido no próprio estabelecimento</option>{!multiple && <><option value="multiple">Embalagem múltipla</option><option value="unpackaged">Comercializado sem embalagem</option></>}
+                    <option value="">Selecione</option><option value="retail">Embalado na ausência do consumidor</option><option value="request">Embalado no ponto de venda a pedido do consumidor</option><option value="ownStore">Preparado ou fracionado e vendido no próprio estabelecimento</option>{!scope && <><option value="multiple">Embalagem múltipla</option><option value="unpackaged">Comercializado sem embalagem</option></>}
                 </select>
             </label>
             <label className="block space-y-1 text-sm font-medium">Forma de consumo
@@ -204,7 +208,7 @@ export function FrontLabel({ data, multiple }: { data: NutriFormData | null; mul
                     <Input value={preparedValues[key]} inputMode="decimal" onChange={event => setPreparedValues(previous => ({ ...previous, [key]: event.target.value }))} />
                 </label>)}
             </fieldset>}
-            <label className="block space-y-1 text-sm font-medium">{multiple ? "Área do painel principal da unidade (cm²)" : "Área do painel principal (cm²)"}
+            <label className="block space-y-1 text-sm font-medium">{scope === "unidade" ? "Área do painel principal da unidade (cm²)" : scope === "externa" ? "Área do painel principal externo (cm²)" : "Área do painel principal (cm²)"}
                 <Input value={areaText} inputMode="decimal" placeholder="Ex.: 100" onChange={event => {
                     const value = event.target.value;
                     setAreaText(value);
@@ -217,7 +221,7 @@ export function FrontLabel({ data, multiple }: { data: NutriFormData | null; mul
                 <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={unitExempt} disabled={!canConfirmUnitExemption} onChange={event => setUnitExemptionVersion(event.target.checked ? multiple.exemptionVersion : null)} />
                 Confirmo que esta unidade não pode ser ofertada separadamente e que sua lupa consta na embalagem externa (art. 20, § 6º).
             </label>}
-            <FrontResult decision={unitDecision} name={multiple?.name} scope={multiple ? "unidade" : undefined} />
+            <FrontResult decision={unitDecision} name={name} scope={scope} identify={false} />
             {outerDecision && <FrontResult decision={outerDecision} name={multiple?.name} scope="externa" identify={!multiple?.identical} />}
             <a className="text-xs underline text-slate-600" href="https://www.gov.br/anvisa/pt-br/assuntos/alimentos/rotulagem/rotulagem-nutricional/" target="_blank" rel="noreferrer">Fonte: RDC 429, arts. 18–22; IN 75, Anexos XV–XVIII (Anvisa)</a>
         </CardContent>
