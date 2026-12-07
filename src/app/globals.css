@@ -118,11 +118,96 @@
   --sidebar-ring: oklch(0.551 0.027 264.364);
 }
 
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    /* ... o Shadcn deve ter adicionado variáveis aqui, mantenha as dele ... */
-    /* Se o arquivo estiver muito diferente, apenas garanta que as 3 primeiras linhas (@tailwind) estejam lá */
-  }
+/* Editor chrome only: the exported table keeps its own typography and geometry. */
+.nutri-app {
+  background: #f5f7fa;
+  --ring: #64748b;
+}
+
+.app-header {
+  background: #fff;
+  border-bottom: 1px solid #e2e7ee;
+}
+
+.app-header-inner { min-height: 76px; }
+.brand-mark { width: 38px; height: 38px; border-radius: 11px; }
+.brand-title { font-size: 18px; white-space: nowrap; }
+.brand-version { margin-left: 6px; font-size: 12px; color: #64748b; }
+.reference-link { color: #475569; padding: 8px 0; text-underline-offset: 4px; }
+.reference-link:hover { color: #0f172a; text-decoration: underline; }
+.editor-main { padding-top: 32px; padding-bottom: 48px; }
+.editor-heading { margin-bottom: 24px; }
+.section-eyebrow { font-size: 11px; line-height: 1.5; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #64748b; }
+
+.nutri-app [data-slot="card"] {
+  gap: 0;
+  padding-block: 0;
+  border-color: #dfe5ed;
+  border-radius: 14px;
+  box-shadow: 0 2px 4px #0f172a04;
+}
+
+.nutri-app [data-slot="card-header"] {
+  padding: 18px 20px;
+  gap: 6px;
+  border-bottom: 1px solid #edf0f4;
+  background: transparent;
+}
+
+.nutri-app [data-slot="card-title"] { font-size: 14px; line-height: 1.5; font-weight: 600; color: #1e293b; }
+.nutri-app [data-slot="card-description"] { font-size: 13px; line-height: 1.6; color: #526177; }
+.nutri-app [data-slot="card-content"] { padding: 20px; }
+
+.nutri-app input:not([type="checkbox"]):not([type="hidden"]),
+.nutri-app [role="combobox"],
+.nutri-app select {
+  min-height: 44px;
+  border-color: #cdd5df;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #1e293b;
+  box-shadow: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.nutri-app input::placeholder { color: #64748b; }
+.nutri-app :is(input, select, button, a):focus-visible { outline: 2px solid #475569; outline-offset: 3px; }
+.nutri-app [aria-invalid="true"] { border-color: #b91c1c; }
+.nutri-app input[type="checkbox"] { accent-color: #1e293b; }
+.nutri-app label:has(> input[type="checkbox"]) { line-height: 1.6; gap: 10px; }
+
+.preview-panel {
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #dfe5ed;
+  border-radius: 14px;
+}
+
+.preview-heading { margin-bottom: 18px; }
+.preview-state { font-size: 10px; line-height: 1.5; padding: 5px 7px; border-radius: 5px; background: #f0f3f7; color: #526177; }
+.layout-selector { background: #f1f4f8; padding: 4px; margin-bottom: 14px; border-radius: 9px; }
+.layout-selector [data-slot="tabs-trigger"] { min-height: 36px; border-radius: 6px; font-size: 12px; box-shadow: none; }
+.layout-selector [data-slot="tabs-trigger"][data-state="active"] { background: #1e293b; color: #fff; border-color: #1e293b; }
+.preview-panel > label { margin-bottom: 16px; }
+.label-stage { margin-top: 16px; background: #f4f6f9; border: 1px solid #e4e9f0; }
+.export-panel [data-slot="button"] { min-height: 42px; }
+.review-note { color: #735524; background: #fff9ed; border: 1px solid #efe4cb; }
+.app-footer { border-top: 1px solid #e2e7ee; background: #f5f7fa; }
+
+@media (max-width: 639px) {
+  .app-header-inner { min-height: 68px; gap: 10px; }
+  .brand-mark { width: 32px; height: 32px; border-radius: 9px; }
+  .brand-title { font-size: 14px; }
+  .brand-version { display: none; }
+  .reference-link { font-size: 10px; }
+  .editor-main { padding-top: 24px; padding-bottom: 32px; }
+  .editor-heading { margin-bottom: 20px; }
+  .nutri-app [data-slot="card-header"] { padding: 16px; }
+  .nutri-app [data-slot="card-content"], .preview-panel { padding: 16px; }
+  .nutri-app input:not([type="checkbox"]):not([type="hidden"]), .nutri-app [role="combobox"], .nutri-app select { font-size: 16px; }
+  .preview-state { max-width: 100px; white-space: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nutri-app :is(input, select, button, a) { transition: none; }
 }
