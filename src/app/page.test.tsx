@@ -6,9 +6,10 @@ import Home from "./page";
 const mocks = vi.hoisted(() => ({
     png: vi.fn(),
     pdf: vi.fn(),
+    svg: vi.fn(),
 }));
 vi.mock("@/hooks/useExport", () => ({
-    useExport: () => ({ exportPNG: mocks.png, exportPDF: mocks.pdf, isExporting: false }),
+    useExport: () => ({ exportPNG: mocks.png, exportPDF: mocks.pdf, exportSVG: mocks.svg, isExporting: false }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -40,13 +41,46 @@ function fill() {
 
 const pngButton = () => screen.getByRole("button", { name: "Baixar PNG" }) as HTMLButtonElement;
 const pdfButton = () => screen.getByRole("button", { name: "Baixar PDF" }) as HTMLButtonElement;
+const svgButton = () => screen.getByRole("button", { name: /^Baixar SVG$/ }) as HTMLButtonElement;
 const table = () => document.getElementById("tabela-export");
 
 describe("Editor e exportação", () => {
+    it("adiciona, edita e remove alimentos distintos antes de exportar o modelo agregado", async () => {
+        render(<Home />);
+        fill();
+        fireEvent.click(screen.getByRole("checkbox", { name: /alimentos distintos que não exigem consumo conjunto/ }));
+        const name = screen.getByLabelText("Nome do alimento");
+        const add = screen.getByRole("button", { name: "Adicionar alimento à tabela" });
+        fireEvent.change(name, { target: { value: "Biscoito" } });
+        fireEvent.click(add);
+        expect(svgButton().disabled).toBe(true);
+        fireEvent.change(name, { target: { value: "Bebida" } });
+        fireEvent.change(screen.getByLabelText("Valor Energético (kcal)"), { target: { value: "200" } });
+        fireEvent.click(add);
+        await waitFor(() => expect(svgButton().disabled).toBe(false));
+        expect(table()?.getAttribute("data-layout")).toBe("aggregate");
+        expect(table()?.textContent).toContain("Biscoito");
+        expect(table()?.textContent).toContain("Bebida");
+        fireEvent.click(screen.getByRole("button", { name: "Editar Biscoito" }));
+        expect(svgButton().disabled).toBe(true);
+        expect((screen.getByLabelText("Valor Energético (kcal)") as HTMLInputElement).value).toBe("100");
+        fireEvent.change(name, { target: { value: "Biscoito integral" } });
+        fireEvent.click(screen.getByRole("button", { name: "Salvar alterações do alimento" }));
+        await waitFor(() => expect(svgButton().disabled).toBe(false));
+        expect(table()?.textContent).toContain("Biscoito integral");
+        fireEvent.click(svgButton());
+        await waitFor(() => expect(mocks.svg).toHaveBeenCalledWith("tabela-export", "tabela-agregada.svg", { page: null, dpi: 300 }));
+        await waitFor(() => expect(svgButton().disabled).toBe(false));
+        fireEvent.click(screen.getByRole("button", { name: "Remover Bebida" }));
+        expect(svgButton().disabled).toBe(true);
+        expect(table()).toBeNull();
+    });
+
     it("bloqueia ambos os formatos até preencher dados válidos e após invalidar", async () => {
         render(<Home />);
         expect(pngButton().disabled).toBe(true);
         expect(pdfButton().disabled).toBe(true);
+        expect(svgButton().disabled).toBe(true);
         fireEvent.click(pngButton());
         fireEvent.click(pdfButton());
         expect(mocks.png).not.toHaveBeenCalled();
@@ -68,11 +102,13 @@ describe("Editor e exportação", () => {
         fireEvent.change(protein, { target: { value: "0" } });
         await waitFor(() => expect(pngButton().disabled).toBe(false));
         fireEvent.click(pngButton());
-        await waitFor(() => expect(mocks.png).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.png"));
+        await waitFor(() => expect(mocks.png).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.png", { page: null, dpi: 300 }));
         await waitFor(() => expect(pdfButton().disabled).toBe(false));
         fireEvent.click(pdfButton());
-        await waitFor(() => expect(mocks.pdf).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.pdf"));
+        await waitFor(() => expect(mocks.pdf).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.pdf", { page: null, dpi: 300 }));
         await waitFor(() => expect(pngButton().disabled).toBe(false));
+        fireEvent.click(svgButton());
+        await waitFor(() => expect(mocks.svg).toHaveBeenCalledWith("tabela-export", "tabela-1 fatia.svg", { page: null, dpi: 300 }));
     });
 
     it("atualiza erro de relação quando o campo total é corrigido", async () => {

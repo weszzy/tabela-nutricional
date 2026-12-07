@@ -1,84 +1,84 @@
 import { useState } from "react";
+import { DEFAULT_PRINT_SETTINGS, measureLabel, rasterSize, resolvePrintGeometry, type PrintSettings, type PrintGeometry, type PrintDpi } from "@/lib/print-geometry";
+import { captureLabelSvg } from "@/lib/label-vector";
+import { setPngDensity } from "@/lib/png-density";
+
+type ExportFormat = "PNG" | "PDF" | "SVG";
+
+function downloadBlob(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = url;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function rasterize(svg: string, geometry: PrintGeometry, dpi: PrintDpi) {
+    const size = rasterSize(geometry.page, dpi);
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+    const canvas = document.createElement("canvas");
+    try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        canvas.width = size.width;
+        canvas.height = size.height;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Não foi possível preparar a imagem.");
+        context.drawImage(image, 0, 0, size.width, size.height);
+        const blob = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob(value => value ? resolve(value) : reject(new Error("O navegador não conseguiu codificar a imagem.")), "image/png");
+        });
+        return setPngDensity(new Uint8Array(await blob.arrayBuffer()), dpi);
+    } finally {
+        URL.revokeObjectURL(url);
+        canvas.width = 1;
+        canvas.height = 1;
+    }
+}
 
 export function useExport() {
     const [isExporting, setIsExporting] = useState(false);
     const [error, setError] = useState<Error | null>(null);
 
-    const exportPNG = async (elementId: string, filename = "tabela-nutricional.png") => {
+    const exportLabel = async (format: ExportFormat, elementId: string, filename: string, settings: PrintSettings) => {
         setIsExporting(true);
         setError(null);
-
         try {
-            const { toPng } = await import('html-to-image');
+            await document.fonts.ready;
             const element = document.getElementById(elementId);
-
-            if (!element) {
-                throw new Error(`Elemento com ID "${elementId}" não encontrado`);
+            if (!element) throw new Error("Tabela de exportação não encontrada.");
+            const geometry = resolvePrintGeometry(measureLabel(element), settings.page);
+            const svg = captureLabelSvg(element, geometry);
+            if (format === "SVG") {
+                downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), filename);
+                return;
             }
-
-            const dataUrl = await toPng(element, {
-                quality: 1,
-                pixelRatio: 2
-            });
-
-            const link = document.createElement("a");
-            link.download = filename;
-            link.href = dataUrl;
-            link.click();
-        } catch (err) {
-            const error = err instanceof Error ? err : new Error("Erro desconhecido ao exportar PNG");
-            setError(error);
-            throw error;
-        } finally {
-            setIsExporting(false);
-        }
-    };
-
-    const exportPDF = async (elementId: string, filename = "tabela-nutricional.pdf") => {
-        setIsExporting(true);
-        setError(null);
-
-        try {
-            const [{ toPng }, { default: jsPDF }] = await Promise.all([
-                import('html-to-image'),
-                import('jspdf')
-            ]);
-
-            const element = document.getElementById(elementId);
-
-            if (!element) {
-                throw new Error(`Elemento com ID "${elementId}" não encontrado`);
+            const png = await rasterize(svg, geometry, settings.dpi);
+            if (format === "PNG") {
+                downloadBlob(new Blob([png], { type: "image/png" }), filename);
+                return;
             }
-
-            const dataUrl = await toPng(element, {
-                quality: 1,
-                pixelRatio: 2
-            });
-
-            const img = new Image();
-            img.src = dataUrl;
-
-            await new Promise((resolve, reject) => {
-                img.onload = resolve;
-                img.onerror = reject;
-            });
-
+            const { default: jsPDF } = await import("jspdf");
+            const { widthMm, heightMm } = geometry.page;
             const pdf = new jsPDF({
-                orientation: img.width > img.height ? "landscape" : "portrait",
-                unit: "px",
-                format: [img.width, img.height],
+                orientation: widthMm > heightMm ? "landscape" : "portrait",
+                unit: "mm", format: [widthMm, heightMm], compress: true, precision: 5,
             });
-
-            pdf.addImage(dataUrl, "PNG", 0, 0, img.width, img.height);
+            pdf.addImage(png, "PNG", 0, 0, widthMm, heightMm);
             pdf.save(filename);
         } catch (err) {
-            const error = err instanceof Error ? err : new Error("Erro desconhecido ao exportar PDF");
-            setError(error);
-            throw error;
+            const failure = err instanceof Error ? err : new Error("Erro desconhecido ao exportar a tabela.");
+            setError(failure);
+            throw failure;
         } finally {
             setIsExporting(false);
         }
     };
 
-    return { exportPNG, exportPDF, isExporting, error };
+    const exportPNG = (id: string, filename = "tabela-nutricional.png", settings = DEFAULT_PRINT_SETTINGS) => exportLabel("PNG", id, filename, settings);
+    const exportPDF = (id: string, filename = "tabela-nutricional.pdf", settings = DEFAULT_PRINT_SETTINGS) => exportLabel("PDF", id, filename, settings);
+    const exportSVG = (id: string, filename = "tabela-nutricional.svg", settings = DEFAULT_PRINT_SETTINGS) => exportLabel("SVG", id, filename, settings);
+    return { exportPNG, exportPDF, exportSVG, isExporting, error };
 }
