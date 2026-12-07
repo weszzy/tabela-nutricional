@@ -181,41 +181,42 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+    <div className="nutri-app min-h-screen font-sans text-slate-900">
 
       {/* HEADER */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="bg-slate-900 text-white p-1.5 rounded-md">
-              <Scale className="w-5 h-5" />
+      <header className="app-header sticky top-0 z-10">
+        <div className="app-header-inner max-w-7xl mx-auto px-4 flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="brand-mark flex shrink-0 items-center justify-center bg-slate-900 text-white">
+              <Scale className="size-5" aria-hidden="true" />
             </div>
-            <h1 className="font-bold text-lg tracking-tight">
-              Gerador Nutricional <span className="text-slate-400 font-normal text-sm ml-1">v1.0</span>
+            <h1 className="brand-title font-semibold tracking-tight">
+              Gerador Nutricional <span className="brand-version font-normal">v1.0</span>
             </h1>
           </div>
           <a
             href="https://www.in.gov.br/en/web/dou/-/resolucao-de-diretoria-colegiada-rdc-n-429-de-8-de-outubro-de-2020-282070599"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs font-medium text-green-700 bg-green-50 px-3 py-1.5 rounded-full border border-green-200 hover:bg-green-100 hover:border-green-300 transition-all cursor-pointer flex items-center gap-1.5"
+            className="reference-link shrink-0 text-xs font-medium"
             title="Ler a norma completa no Diário Oficial"
           >
-            RDC 429/2020 — referência
+            RDC 429/2020<span className="hidden sm:inline"> — referência</span>
           </a>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto p-4 md:p-8 pb-32">
+      <main className="editor-main max-w-7xl mx-auto px-4 md:px-8">
         <Form {...form}>
-          <form onSubmit={(event) => event.preventDefault()} onChange={() => { void form.trigger(); }} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <form onSubmit={(event) => event.preventDefault()} onChange={() => { void form.trigger(); }} className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
             {/* --- FORMULÁRIO --- */}
             <fieldset disabled={busy} className="min-w-0 lg:col-span-7 space-y-6">
 
-              <div className="space-y-1 mb-6">
-                <h2 className="text-2xl font-bold text-slate-800">Dados do Alimento</h2>
-                <p className="text-slate-500 text-sm">Preencha as informações para calcular a tabela automaticamente.</p>
+              <div className="editor-heading space-y-2">
+                <p className="section-eyebrow">Editor nutricional</p>
+                <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Dados do alimento</h2>
+                <p className="text-slate-600 text-sm leading-relaxed">Informe os valores por porção. Confira a prévia e escolha como exportar.</p>
               </div>
 
               {/* CONFIGURAÇÃO DA PORÇÃO */}
@@ -227,7 +228,7 @@ export default function Home() {
                   </div>
                 </CardHeader>
                 <CardContent className="p-6 grid gap-6">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     <FormField control={form.control} name="porcaoQtd" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Quantidade</FormLabel>
@@ -241,14 +242,14 @@ export default function Home() {
                       <FormItem>
                         <FormLabel>Unidade</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value} disabled={busy}>
-                          <FormControl><SelectTrigger className="bg-slate-50 border-slate-200"><SelectValue /></SelectTrigger></FormControl>
+                          <FormControl><SelectTrigger className="w-full bg-slate-50 border-slate-200"><SelectValue /></SelectTrigger></FormControl>
                           <SelectContent><SelectItem value="g">Gramas (g)</SelectItem><SelectItem value="ml">Mililitros (ml)</SelectItem></SelectContent>
                         </Select>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={form.control} name="porcoesPorEmbalagem" render={({ field }) => (
-                      <FormItem>
+                      <FormItem className="col-span-2 md:col-span-1">
                         <FormLabel>Porções/Emb.</FormLabel>
                         <FormControl>
                           <Input {...field} value={field.value ?? ''} type="text" inputMode="decimal" className="bg-slate-50 border-slate-200" />
@@ -279,7 +280,7 @@ export default function Home() {
                 </CardHeader>
 
                 <CardContent className="p-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     {/* Esquerda */}
                     <div className="space-y-6">
                       <InputNumber label="Valor Energético (kcal)" name="valorEnergetico" control={form.control} highlight />
@@ -343,10 +344,19 @@ export default function Home() {
             </fieldset>
 
             {/* --- PREVIEW & AÇÕES */}
-            <div className="min-w-0 lg:col-span-5 space-y-6 lg:sticky lg:top-24 h-fit">
+            <div className="preview-column min-w-0 lg:col-span-5 space-y-5 lg:sticky lg:top-24 h-fit">
+
+              <section className="preview-panel" aria-labelledby="preview-title">
+                <div className="preview-heading flex items-start justify-between gap-3">
+                  <div>
+                    <h2 id="preview-title" className="text-base font-semibold text-slate-900">Prévia da tabela</h2>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">Escolha o modelo e acompanhe o resultado.</p>
+                  </div>
+                  <span className="preview-state shrink-0">{hasTable ? "Prévia disponível" : "Aguardando dados"}</span>
+                </div>
 
               {!aggregateMode && <><Tabs value={layout} className="w-full" onValueChange={(v) => { const next = v as LabelLayout; if (canUseLayout(next, compactationInsufficient)) setLayout(next); }}>
-                <TabsList className="grid w-full grid-cols-2 h-auto gap-1">
+                <TabsList className="layout-selector grid w-full grid-cols-2 h-auto gap-1">
                   {Object.entries(layouts).map(([value, label]) => <TabsTrigger key={value} disabled={busy || !canUseLayout(value as LabelLayout, compactationInsufficient)} value={value}>{label}</TabsTrigger>)}
                 </TabsList>
               </Tabs>
@@ -357,16 +367,17 @@ export default function Home() {
               {!combinedMode && parsed.success && parsed.data.porcoesPorEmbalagem <= 2 && <p role="status" className="text-xs text-slate-700">Embalagem individual: a porção e os nutrientes da tabela representam todo o conteúdo.</p>}
               {!combinedMode && parsed.success && !prepared && <p role="alert" className="text-xs text-red-700">Não foi possível preparar a declaração. Confira as quantidades e a medida caseira.</p>}</>}
 
-              <div className="bg-slate-100/80 rounded-xl p-4 border border-slate-200 shadow-inner min-h-[400px] overflow-auto">
-                <div className="w-max min-w-full flex justify-center items-center min-h-[366px]">
+              <div className="label-stage rounded-lg p-4 overflow-auto">
+                <div className="w-max min-w-full flex justify-center items-center min-h-[290px]">
                   {aggregateMode ? (aggregateReady ? <AggregateNutritionalTable products={aggregate} confirmed={aggregateMode} id="tabela-export" /> : <p role="status" className="max-w-[240px] p-6 text-center text-sm text-slate-600">Adicione pelo menos dois alimentos distintos para visualizar o modelo agregado.</p>) : data ? <NutritionalTable data={data} id="tabela-export" layout={singleSnapshot?.layout ?? layout} /> : <p role="status" className="max-w-[240px] p-6 text-center text-sm text-slate-600">{combinedMode ? "Adicione os alimentos e confira os dados para visualizar a tabela combinada." : "Preencha todos os dados válidos. Informe 0 quando o nutriente for ausente."}</p>}
                 </div>
               </div>
+              </section>
 
-              <Card className="border-slate-200 shadow-sm">
+              <Card className="export-panel border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base font-semibold text-slate-800">Exportar Arquivo</CardTitle>
-                  <CardDescription>Exporte a tabela em tamanho físico. A lupa frontal tem exportação separada. As dimensões são referências para revisão técnica e impressão a 100%.</CardDescription>
+                  <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-800"><Download className="size-4" aria-hidden="true" />Exportar arquivo</CardTitle>
+                  <CardDescription>Escolha o formato e a resolução. A exportação da lupa frontal é feita separadamente.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <fieldset disabled={busy} className="space-y-3">
@@ -427,10 +438,11 @@ export default function Home() {
                 </CardContent>
               </Card>
 
-              <div className="bg-amber-50 border border-amber-100 rounded-lg p-3 flex gap-3 items-start">
-                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-800 leading-relaxed">
-                  <strong>Atenção:</strong> Ferramenta em desenvolvimento para alimentos em geral, baseada na RDC 429/2020 e na IN 75/2020. Verifique o enquadramento, as fontes disponíveis, a legibilidade e as dimensões reais após imprimir a 100%. Sempre valide com um nutricionista técnico responsável antes de imprimir seus rótulos finais.
+              <div className="review-note rounded-lg p-4 flex gap-3 items-start">
+                <AlertCircle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="text-xs leading-relaxed">
+                  <strong className="block mb-1 font-semibold">Revisão profissional</strong>
+                  A ferramenta auxilia na criação do rótulo. A conferência dos dados, do enquadramento e da adequação ao produto, com um responsável técnico, é de responsabilidade do usuário.
                 </p>
               </div>
             </div>
@@ -438,13 +450,13 @@ export default function Home() {
         </Form>
       </main>
 
-      <footer className="border-t border-slate-50 bg-slate-50 py-8 mt-auto">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <p className="text-sm text-slate-400 mb-2">
+      <footer className="app-footer py-6 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 md:px-8 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-slate-500">
             Desenvolvido para pequenos produtores e indústrias.
           </p>
-          <p className="text-sm font-medium text-slate-400">
-            Made by <a href="https://www.instagram.com/weszzy/" target="_blank" rel="noopener noreferrer" className="hover:underline text-blue-400">Daniel Dutra</a>
+          <p className="text-xs text-slate-500">
+            Desenvolvido por <a href="https://www.instagram.com/weszzy/" target="_blank" rel="noopener noreferrer" className="font-medium text-slate-700 hover:underline">Daniel Dutra</a>
           </p>
         </div>
       </footer>
@@ -463,7 +475,7 @@ interface InputNumberProps {
 const InputNumber = ({ label, name, control, sub, highlight }: InputNumberProps) => (
   <FormField control={control} name={name} render={({ field }) => (
     <FormItem className="space-y-1.5">
-      <FormLabel className={`text-xs uppercase tracking-wide ${sub ? 'text-slate-500 font-normal' : 'text-slate-700 font-bold'} ${highlight ? 'text-blue-600' : ''}`}>
+      <FormLabel className={`text-[13px] leading-5 ${sub ? 'text-slate-600 font-normal' : 'text-slate-700 font-medium'} ${highlight ? 'text-slate-900' : ''}`}>
         {label}
       </FormLabel>
       <FormControl>
@@ -474,9 +486,9 @@ const InputNumber = ({ label, name, control, sub, highlight }: InputNumberProps)
           inputMode="decimal"
           placeholder="0"
           className={`
-            h-9 transition-all
+            h-11 text-right tabular-nums transition-colors
             ${sub ? 'bg-slate-50 border-slate-200' : 'bg-white border-slate-300'}
-            focus:border-blue-500 focus:ring-1 focus:ring-blue-500
+            focus:border-slate-500 focus:ring-2 focus:ring-slate-200
           `}
         />
       </FormControl>
