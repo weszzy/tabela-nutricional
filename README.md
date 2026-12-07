@@ -19,13 +19,19 @@ Aplicação web gratuita em desenvolvimento para cálculo e revisão de tabelas 
 - Geração automática da coluna 100 g / 100 ml a partir da porção informada.
 - Preview em tempo real enquanto o usuário preenche os dados.
 - Exportação da tabela em SVG vetorial, PNG e PDF com dimensões físicas para revisão.
-- Seis modelos de tabela (vertical, horizontal, vertical quebrado, horizontal quebrado, agregado para alimentos distintos de consumo independente e linear quando elegível), com validação física pendente.
+- Seis modelos de tabela (vertical, horizontal, vertical quebrado, horizontal quebrado, agregado para alimentos distintos de consumo independente e linear quando elegível), verificados digitalmente, sem validação por impressão.
 - Avaliação frontal conforme RDC 429/2020, arts. 18–22, e IN 75/2020, Anexos XV–XVIII: limites por 100 g/ml, exceções, preparo e área do painel. No modelo agregado, cada alimento é avaliado para sua unidade e para a embalagem externa, com confirmação explícita das condições dos §§ 5º e 6º do art. 20.
 - A lupa externa é exportada separadamente com a identificação do alimento quando as unidades são distintas e consumidas independentemente. Unidades de mesma natureza e valor nutricional usam uma única lupa externa, conforme art. 20, § 1º.
 - Para alimentos de consumo conjunto, a tabela soma as porções declaradas das unidades e a lupa externa avalia a combinação. O cálculo considera uma unidade de cada alimento com contagens de porções compatíveis; bases mistas exigem a quantidade total medida, sem conversão implícita entre g e ml. As dispensas dos §§ 5º e 6º do art. 20 exigem confirmação explícita das condições físicas e avaliação das lupas da combinação e das unidades. O sistema adota critérios conservadores de correspondência dos nutrientes críticos; divergências ou outras proporções exigem revisão técnica específica.
 - Para alimentos de consumo independente, o encaixe conjunto das lupas identificadas é calculado nas orientações selecionadas, lado a lado e empilhadas, em um retângulo livre medido na metade superior do painel principal. O resultado é uma verificação geométrica para revisão. A dispensa externa por leitura das unidades exige que todas estejam avaliadas, com confirmação explícita renovada após alterações da classificação ou da arte.
 - Conforme o art. 20, § 3º, da RDC 429/2020, alimentos distintos de consumo independente com a mesma lupa externa podem ser identificados em uma única arte agrupada, com todos os nomes. A opção recalcula o encaixe no painel e permite exportar a lupa agrupada em SVG; os alimentos fora dos grupos continuam com identificação individual.
 - Exportação SVG da lupa frontal nas sete combinações de nutrientes, em duas orientações, com dimensões calculadas para revisão técnica.
+
+## Escopo da primeira versão
+
+A V1 é o gerador de tabela e lupa a partir de valores nutricionais já conhecidos. Receitas, catálogo de ingredientes, biblioteca de produtos, contas e sincronização ficam para evoluções futuras. O preenchimento atual não é salvo: recarregar ou fechar a página perde os dados do editor. Exporte os arquivos necessários antes de sair.
+
+O [plano de conclusão](tasks/PLANO-CONCLUSAO-V1.md) registra a entrega e suas verificações digitais. As tarefas de [modelos e porções](tasks/done/TASK-005.md), [lupa e enquadramento](tasks/done/TASK-006.md) e [exportação dimensionada](tasks/done/TASK-007.md) estão concluídas no escopo de software. A impressão física foi dispensada. O usuário é responsável por obter o parecer profissional sobre os dados, o enquadramento e a adequação dos rótulos ao seu produto; esse parecer não é condição para integrar o código e não foi emitido pelo projeto.
 
 ## Estrutura principal do projeto
 - `src/app` — rotas e páginas (App Router). Veja `src/app/page.tsx` para a UI principal e export handlers.
@@ -40,7 +46,7 @@ A exportação é feita inteiramente no cliente:
 - O tamanho automático corresponde às dimensões do modelo. Uma página personalizada maior centraliza a arte sem redimensioná-la; dimensões menores que a arte são recusadas.
 - SVG vetorial da lupa, a partir dos modelos publicados pela [Anvisa](https://www.gov.br/anvisa/pt-br/assuntos/alimentos/rotulagem/rotulagem-nutricional/). A geração dos arquivos em `public/front-label` é reproduzível com `python scripts/build-front-label-assets.py caminho/para/anexo-xvii.pdf` e PyMuPDF 2.2. O script confere o SHA-256 do PDF de origem.
 
-Para a prova física, imprima o PDF em tamanho real (100%, sem ajuste à página), confira as dimensões da página e da arte com régua e submeta a legibilidade e a adequação do modelo ao responsável técnico. Os testes digitais não substituem essa etapa.
+A V1 não teve prova física de impressão. As verificações digitais cobrem o arquivo gerado; não comprovam escala ou legibilidade no papel. Se realizar uma prova posteriormente, use tamanho real (100%, sem ajuste à página), confira as dimensões com régua e submeta a legibilidade ao responsável técnico. Essa impressão é opcional para o encerramento do desenvolvimento.
 
 ```bash
 ⚠️ Importante: O componente exportável deve manter o id="tabela-export", conforme implementado em src/components/NutritionalTable.tsx. Alterar esse identificador quebrará a exportação.
