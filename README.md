@@ -1,81 +1,107 @@
-# Gerador de Tabela Nutricional (Padrão ANVISA)
+# Tabela Nutri — Gerador de tabela nutricional online e gratuito
 
-![Status](https://img.shields.io/badge/Status-Em%20Desenvolvimento-yellow)
-![License](https://img.shields.io/badge/License-MIT-blue)
-![Next.js](https://img.shields.io/badge/Next.js-16.5.0-black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
-![Tailwind](https://img.shields.io/badge/TailwindCSS-4-blueviolet)
-[![wakatime](https://wakatime.com/badge/user/bdeb95f3-d0ba-450e-bb85-f5c3aa2006a7/project/171cc631-0b8b-4979-8880-4d125c3bb065.svg)](https://wakatime.com/badge/user/bdeb95f3-d0ba-450e-bb85-f5c3aa2006a7/project/171cc631-0b8b-4979-8880-4d125c3bb065)
+O Tabela Nutri ajuda a transformar os dados nutricionais de um alimento em uma tabela organizada para o rótulo. Você informa a composição por porção, acompanha a prévia e exporta o resultado em SVG, PNG ou PDF. A ferramenta também auxilia na avaliação da rotulagem nutricional frontal, conhecida como **lupa de alto conteúdo**.
 
-Aplicação web gratuita em desenvolvimento para cálculo e revisão de tabelas nutricionais, voltada a pequenos produtores e indústrias alimentícias. O perfil atual cobre os nutrientes obrigatórios de alimentos em geral e a avaliação de rotulagem frontal de produtos individuais e embalagens múltiplas de unidades idênticas ou alimentos distintos de consumo independente ou conjunto, nos cenários descritos abaixo.
+O produto foi pensado para pequenos produtores, negócios de alimentação, indústrias e profissionais que precisam preparar e revisar a informação nutricional de alimentos embalados. Os cálculos e modelos adotam como referência a RDC 429/2020 e a IN 75/2020 da Anvisa, dentro do escopo implementado.
 
+**Para começar, é preciso conhecer os valores nutricionais do alimento.** A versão atual recebe esses dados manualmente; a composição de uma receita a partir de seus ingredientes ainda não faz parte do produto.
 
+## Da composição do alimento ao arquivo para o rótulo
 
+O trabalho no editor segue quatro etapas:
 
+1. **Definir a porção.** Informe a quantidade em gramas ou mililitros, a medida caseira — como uma fatia ou dois biscoitos — e o número de porções por embalagem.
+2. **Preencher a composição nutricional.** Digite os valores correspondentes à porção informada. O editor verifica campos e relações entre nutrientes, sinalizando inconsistências como açúcares totais maiores que carboidratos.
+3. **Conferir a tabela e avaliar a lupa.** A prévia acompanha o preenchimento. Para a avaliação frontal, informe também as características do alimento, a forma de comercialização, o preparo e as medidas da embalagem solicitadas.
+4. **Escolher o modelo e exportar.** Selecione a apresentação adequada ao caso e baixe os arquivos para revisão e composição da arte da embalagem.
 
-## Principais pontos:
-- Cálculo de declaração e %VD baseado na RDC 429/2020 e na IN 75/2020.
-- Cálculo automático de %VD (Valor Diário).
-- Geração automática da coluna 100 g / 100 ml a partir da porção informada.
-- Preview em tempo real enquanto o usuário preenche os dados.
-- Exportação da tabela em SVG vetorial, PNG e PDF com dimensões físicas para revisão.
-- Seis modelos de tabela (vertical, horizontal, vertical quebrado, horizontal quebrado, agregado para alimentos distintos de consumo independente e linear quando elegível), verificados digitalmente, sem validação por impressão.
-- Avaliação frontal conforme RDC 429/2020, arts. 18–22, e IN 75/2020, Anexos XV–XVIII: limites por 100 g/ml, exceções, preparo e área do painel. No modelo agregado, cada alimento é avaliado para sua unidade e para a embalagem externa, com confirmação explícita das condições dos §§ 5º e 6º do art. 20.
-- A lupa externa é exportada separadamente com a identificação do alimento quando as unidades são distintas e consumidas independentemente. Unidades de mesma natureza e valor nutricional usam uma única lupa externa, conforme art. 20, § 1º.
-- Para alimentos de consumo conjunto, a tabela soma as porções declaradas das unidades e a lupa externa avalia a combinação. O cálculo considera uma unidade de cada alimento com contagens de porções compatíveis; bases mistas exigem a quantidade total medida, sem conversão implícita entre g e ml. As dispensas dos §§ 5º e 6º do art. 20 exigem confirmação explícita das condições físicas e avaliação das lupas da combinação e das unidades. O sistema adota critérios conservadores de correspondência dos nutrientes críticos; divergências ou outras proporções exigem revisão técnica específica.
-- Para alimentos de consumo independente, o encaixe conjunto das lupas identificadas é calculado nas orientações selecionadas, lado a lado e empilhadas, em um retângulo livre medido na metade superior do painel principal. O resultado é uma verificação geométrica para revisão. A dispensa externa por leitura das unidades exige que todas estejam avaliadas, com confirmação explícita renovada após alterações da classificação ou da arte.
-- Conforme o art. 20, § 3º, da RDC 429/2020, alimentos distintos de consumo independente com a mesma lupa externa podem ser identificados em uma única arte agrupada, com todos os nomes. A opção recalcula o encaixe no painel e permite exportar a lupa agrupada em SVG; os alimentos fora dos grupos continuam com identificação individual.
-- Exportação SVG da lupa frontal nas sete combinações de nutrientes, em duas orientações, com dimensões calculadas para revisão técnica.
+Os cálculos e a geração das exportações são realizados no navegador, sem necessidade de criar uma conta.
 
-## Escopo da primeira versão
+> **Exporte antes de sair:** o editor não salva o preenchimento. Recarregar ou fechar a página faz com que os dados sejam perdidos. Os arquivos exportados preservam a arte gerada, mas não funcionam como um projeto que possa ser reaberto no editor.
 
-A V1 é o gerador de tabela e lupa a partir de valores nutricionais já conhecidos. Receitas, catálogo de ingredientes, biblioteca de produtos, contas e sincronização ficam para evoluções futuras. O preenchimento atual não é salvo: recarregar ou fechar a página perde os dados do editor. Exporte os arquivos necessários antes de sair.
+## O que a tabela nutricional apresenta
 
-O [plano de conclusão](tasks/PLANO-CONCLUSAO-V1.md) registra a entrega e suas verificações digitais. As tarefas de [modelos e porções](tasks/done/TASK-005.md), [lupa e enquadramento](tasks/done/TASK-006.md) e [exportação dimensionada](tasks/done/TASK-007.md) estão concluídas no escopo de software. A impressão física foi dispensada. O usuário é responsável por obter o parecer profissional sobre os dados, o enquadramento e a adequação dos rótulos ao seu produto; esse parecer não é condição para integrar o código e não foi emitido pelo projeto.
+A tabela reúne valor energético, carboidratos, açúcares totais, açúcares adicionados, proteínas, gorduras totais, gorduras saturadas, gorduras trans, fibras alimentares e sódio.
 
-## Estrutura principal do projeto
-- `src/app` — rotas e páginas (App Router). Veja `src/app/page.tsx` para a UI principal e export handlers.
-- `src/components` — componentes reutilizáveis; `NutritionalTable.tsx` gera o layout exportável.
-- `src/lib` — lógica reutilizável: `calculations.ts`, `constants.ts`, `schema.ts`, `utils.ts`.
+A partir dos dados preenchidos, o Tabela Nutri calcula a composição por **100 g ou 100 ml** e o **percentual de valores diários (%VD)** dos nutrientes com referência definida no perfil utilizado. O %VD indica quanto a porção fornece em relação ao valor diário de referência.
 
-## Observações sobre exportação
-A exportação é feita inteiramente no cliente:
-- SVG com texto e geometria vetorial, sem imagens externas ou HTML incorporado. O arquivo utiliza as fontes disponíveis no ambiente de visualização.
-- PNG com resolução de 150, 300 ou 600 DPI, dimensões em pixels calculadas a partir do tamanho físico e metadados de densidade.
-- PDF com página em milímetros e a arte rasterizada na resolução selecionada, usando jsPDF.
-- O tamanho automático corresponde às dimensões do modelo. Uma página personalizada maior centraliza a arte sem redimensioná-la; dimensões menores que a arte são recusadas.
-- SVG vetorial da lupa, a partir dos modelos publicados pela [Anvisa](https://www.gov.br/anvisa/pt-br/assuntos/alimentos/rotulagem/rotulagem-nutricional/). A geração dos arquivos em `public/front-label` é reproduzível com `python scripts/build-front-label-assets.py caminho/para/anexo-xvii.pdf` e PyMuPDF 2.2. O script confere o SHA-256 do PDF de origem.
+O editor também aplica as regras de declaração e arredondamento implementadas. Para embalagens individuais com até duas porções de referência, por exemplo, ajusta a declaração para representar todo o conteúdo. Por isso, é importante informar a porção de referência da categoria e o número de porções sem arredondamento prévio.
 
-A V1 não teve prova física de impressão. As verificações digitais cobrem o arquivo gerado; não comprovam escala ou legibilidade no papel. Se realizar uma prova posteriormente, use tamanho real (100%, sem ajuste à página), confira as dimensões com régua e submeta a legibilidade ao responsável técnico. Essa impressão é opcional para o encerramento do desenvolvimento.
+O perfil disponível é o de **alimentos em geral**. Produtos que exigem referências nutricionais específicas precisam de avaliação própria; a ferramenta não deve ser tomada como solução universal para todas as categorias.
 
-```bash
-⚠️ Importante: O componente exportável deve manter o id="tabela-export", conforme implementado em src/components/NutritionalTable.tsx. Alterar esse identificador quebrará a exportação.
-```
+## Modelos de tabela para diferentes embalagens
 
-## Desenvolvimento e verificação
+Estão disponíveis seis apresentações. A escolha depende do espaço e das condições aplicáveis ao alimento e à embalagem.
 
-Requer Node.js 24 e npm. Instale dependências com `npm ci` e execute `npm run dev` para desenvolvimento.
+| Modelo | Como apresenta as informações |
+| --- | --- |
+| Vertical | Organiza os nutrientes em uma tabela vertical. |
+| Horizontal | Distribui a tabela em uma apresentação horizontal. |
+| Vertical quebrado | Divide a apresentação vertical em blocos. |
+| Horizontal quebrado | Divide a apresentação horizontal em blocos. |
+| Agregado | Reúne alimentos distintos de consumo independente, identificando os dados de cada um. |
+| Linear | Apresenta as informações em sequência, condicionado à confirmação de insuficiência das alternativas de compactação. |
 
-Para validar localmente o mesmo conjunto de gates da CI:
+A prévia ajuda a comparar as opções. A seleção de um modelo, por si só, não confirma sua adequação à embalagem final.
 
-```bash
-npm ci
-npx playwright install chromium
-npm run check
-```
+## Avaliação da lupa nutricional frontal
 
-O comando verifica advisories npm, lint, tipos, testes Vitest, build de produção e testes Playwright. O relatório E2E é gerado em `playwright-report/`. Em Linux, a CI instala as dependências do Chromium com `--with-deps`. Para usar um Chromium local compatível, configure `PLAYWRIGHT_CHROMIUM_EXECUTABLE` com o caminho do executável. O teste usa a porta local 3184.
+A lupa comunica o alto conteúdo de **açúcares adicionados, gordura saturada ou sódio**. O Tabela Nutri avalia esses nutrientes a partir da composição informada, antes do arredondamento usado na tabela, e das condições declaradas no editor.
 
-A branch `main` exige pull request e aprovação do check `quality` do GitHub Actions em uma branch atualizada. A proteção também se aplica aos administradores e impede force push e exclusão da branch.
+A avaliação considera a categoria do alimento, possíveis exceções, a forma de comercialização, a necessidade de preparo e a área do painel principal — a face principal da embalagem. Quando o alimento exige preparo com adição de ingredientes, o editor solicita uma composição específica para essa análise.
 
-## Aviso legal
-Esta ferramenta auxilia na geração de tabelas nutricionais, mas não substitui a validação por um nutricionista responsável técnico. O usuário final é responsável por garantir a conformidade legal do rótulo.
+As artes da lupa podem ser exportadas separadamente em **SVG vetorial**, com sete combinações de nutrientes e duas orientações. As dimensões são calculadas para revisão e aplicação na arte da embalagem.
 
-## Reportar problemas / contato
-- Issues do GitHub para bugs e sugestões.
-- Contato disponível no perfil do repositório.
+### Produtos individuais e embalagens múltiplas
+
+Além do produto individual, o editor contempla três situações de embalagem múltipla:
+
+| Situação | O que o produto permite avaliar |
+| --- | --- |
+| Unidades idênticas | Composição comum às unidades, com avaliação dos painéis da unidade e da embalagem externa. |
+| Alimentos distintos consumidos independentemente | Tabela agregada e avaliação de cada alimento, com identificação nas lupas externas. Alimentos com a mesma lupa externa podem ter a arte agrupada com seus nomes. |
+| Alimentos consumidos em conjunto | Tabela com a soma das porções declaradas e avaliação frontal da combinação, além das avaliações das unidades. |
+
+No consumo conjunto, o cálculo considera **uma unidade de cada alimento**, com números de porções compatíveis. Quando há dados em gramas e mililitros no mesmo conjunto, é necessário informar a quantidade total medida e sua unidade: o sistema não faz uma conversão automática entre massa e volume. Outras proporções de consumo e divergências na correspondência dos nutrientes críticos exigem revisão técnica específica.
+
+Para alimentos de consumo independente, a ferramenta também verifica o encaixe das lupas identificadas em um retângulo livre medido na metade superior do painel principal, considerando as orientações escolhidas e disposições lado a lado ou empilhadas. Esse resultado é uma conferência geométrica para revisão.
+
+As opções de dispensa de lupa na unidade ou na embalagem externa exigem confirmação explícita das condições apresentadas pelo editor. Alterações relevantes nos dados ou na arte podem exigir uma nova confirmação.
+
+## Exportação em SVG, PNG e PDF
+
+Cada formato atende a uma etapa diferente da preparação do rótulo:
+
+| Formato | Características do arquivo |
+| --- | --- |
+| **SVG** | Texto e formas vetoriais, úteis para integrar a tabela à arte da embalagem. A aparência do texto depende das fontes disponíveis no programa que abrir o arquivo. |
+| **PNG** | Imagem com resolução de 150, 300 ou 600 DPI, dimensões em pixels calculadas a partir do tamanho físico e informação de densidade no arquivo. |
+| **PDF** | Página com dimensões em milímetros e a tabela inserida como imagem na resolução escolhida. O conteúdo da tabela nesse formato é rasterizado. |
+
+O tamanho automático acompanha as dimensões do modelo. Também é possível definir uma página maior: a arte fica centralizada e mantém seu tamanho. Dimensões de página menores que a arte são recusadas para evitar cortes.
+
+As verificações do projeto cobrem os arquivos digitais. **Não foi realizada prova física de impressão**, portanto a escala e a legibilidade no papel não estão comprovadas. Ao conferir uma impressão, utilize tamanho real, sem ajuste à página, e verifique as medidas e a leitura com o responsável técnico.
+
+## O que está incluído na versão atual
+
+A primeira versão concentra-se no **preenchimento manual, nos cálculos de declaração, na escolha dos modelos, na avaliação frontal e na exportação dos arquivos**. Esse é o escopo de software concluído e documentado no [plano de conclusão da V1](tasks/PLANO-CONCLUSAO-V1.md).
+
+Cálculo por receita, catálogo de ingredientes, biblioteca de produtos, salvamento automático, contas e sincronização ficam para evoluções futuras. Também estão fora desta entrega a gestão de custos, a leitura automática de dados por imagem e recursos de QR Code. Essas possibilidades não representam funcionalidades disponíveis nem um compromisso de prazo.
+
+## Revisão técnica e responsabilidade de uso
+
+O Tabela Nutri auxilia na preparação da informação nutricional. A qualidade do resultado depende dos valores fornecidos, da escolha da porção, do enquadramento do alimento e das condições reais da embalagem.
+
+Antes do uso comercial, cabe ao usuário obter a avaliação de um profissional habilitado sobre os dados nutricionais, a categoria do produto, as condições de uso ou dispensa da lupa e a adequação da arte final. O projeto não emite parecer profissional, aprovação da Anvisa ou certificação de conformidade regulatória.
+
+Os arquivos gerados correspondem à tabela nutricional e, quando aplicável, à lupa frontal. A revisão do rótulo completo também precisa considerar as demais informações da embalagem.
+
+Para consultar as referências adotadas pelo produto, acesse a [página de rotulagem nutricional da Anvisa](https://www.gov.br/anvisa/pt-br/assuntos/alimentos/rotulagem/rotulagem-nutricional/).
+
+## Sugestões e problemas
+
+Encontrou uma dificuldade ou tem uma sugestão? Abra uma [issue no repositório do Tabela Nutri](https://github.com/weszzy/tabela-nutricional/issues). Ao relatar um problema, descreva o que tentou fazer, o resultado esperado e o que aconteceu. Se possível, inclua o modelo escolhido e um exemplo de preenchimento que permita reproduzir a situação.
 
 ## Licença
-Este projeto está licenciado sob a licença MIT.
 
----
+O Tabela Nutri é um projeto de código aberto, distribuído sob a [licença MIT](LICENSE).
