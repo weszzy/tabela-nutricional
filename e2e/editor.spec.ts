@@ -514,7 +514,7 @@ test("microinterações respeitam movimento reduzido e anunciam o estado da pré
     expect(await png.evaluate(element => getComputedStyle(element).transitionDuration)).toBe("0s");
     expect(await horizontalTab.evaluate(element => getComputedStyle(element).transform)).toBe("none");
 
-    await page.getByLabel("Unidade").click();
+    await page.getByLabel("Unidade", { exact: true }).click();
     const selectContent = page.locator('[data-slot="select-content"]');
     await expect(selectContent).toBeVisible();
     expect(await selectContent.evaluate(element => getComputedStyle(element).animationName)).toBe("none");
