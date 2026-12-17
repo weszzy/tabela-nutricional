@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { DEFAULT_PRINT_SETTINGS, measureLabel, rasterSize, resolvePrintGeometry, type PrintSettings, type PrintGeometry, type PrintDpi } from "@/lib/print-geometry";
-import { captureLabelSvg } from "@/lib/label-vector";
-import { setPngDensity } from "@/lib/png-density";
 
 type ExportFormat = "PNG" | "PDF" | "SVG";
 
@@ -30,6 +28,7 @@ async function rasterize(svg: string, geometry: PrintGeometry, dpi: PrintDpi) {
         const blob = await new Promise<Blob>((resolve, reject) => {
             canvas.toBlob(value => value ? resolve(value) : reject(new Error("O navegador não conseguiu codificar a imagem.")), "image/png");
         });
+        const { setPngDensity } = await import("@/lib/png-density");
         return setPngDensity(new Uint8Array(await blob.arrayBuffer()), dpi);
     } finally {
         URL.revokeObjectURL(url);
@@ -50,6 +49,7 @@ export function useExport() {
             const element = document.getElementById(elementId);
             if (!element) throw new Error("Tabela de exportação não encontrada.");
             const geometry = resolvePrintGeometry(measureLabel(element), settings.page);
+            const { captureLabelSvg } = await import("@/lib/label-vector");
             const svg = captureLabelSvg(element, geometry);
             if (format === "SVG") {
                 downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), filename);

@@ -124,6 +124,29 @@ describe("Editor e exportação", () => {
         expect(pngButton().disabled).toBe(false);
     });
 
+    it("revalida açúcares adicionados e gorduras dependentes quando os totais mudam", async () => {
+        render(<Home />);
+        fill();
+
+        const addedSugar = screen.getByLabelText("Açúcares Adic. (g)");
+        const totalSugar = screen.getByLabelText("Açúcares Totais (g)");
+        fireEvent.change(addedSugar, { target: { value: "4" } });
+        fireEvent.change(totalSugar, { target: { value: "3" } });
+        await waitFor(() => expect(addedSugar.getAttribute("aria-invalid")).toBe("true"));
+        expect(pngButton().disabled).toBe(true);
+        fireEvent.change(totalSugar, { target: { value: "5" } });
+        await waitFor(() => expect(addedSugar.getAttribute("aria-invalid")).toBe("false"));
+
+        const saturatedFat = screen.getByLabelText("Gorduras Saturadas (g)");
+        const transFat = screen.getByLabelText("Gorduras Trans (g)");
+        const totalFat = screen.getByLabelText("Gorduras Totais (g)");
+        fireEvent.change(transFat, { target: { value: "2" } });
+        await waitFor(() => expect(saturatedFat.getAttribute("aria-invalid")).toBe("true"));
+        fireEvent.change(totalFat, { target: { value: "3" } });
+        await waitFor(() => expect(saturatedFat.getAttribute("aria-invalid")).toBe("false"));
+        expect(pngButton().disabled).toBe(false);
+    });
+
     it("mantém a tabela capturada durante a exportação assíncrona", async () => {
         let release!: () => void;
         mocks.png.mockImplementation(() => new Promise<void>(resolve => { release = resolve; }));
