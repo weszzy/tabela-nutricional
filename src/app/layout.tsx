@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/site-metadata";
+import { Geist } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -8,14 +9,11 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "Gerador de Tabela Nutricional ANVISA | Gratuito e Online",
-  description: "Calcule e exporte tabelas nutricionais para revisão com base na RDC 429/2020 e na IN 75/2020. Ferramenta gratuita em desenvolvimento.",
+  metadataBase: new URL(SITE_URL),
+  alternates: { canonical: "/" },
+  title: "Gerador de Tabela Nutricional Grátis | Tabela Nutri",
+  description: SITE_DESCRIPTION,
   keywords: [
     "tabela nutricional",
     "ANVISA",
@@ -32,14 +30,17 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "pt_BR",
-    title: "Gerador de Tabela Nutricional ANVISA",
-    description: "Ferramenta gratuita para cálculo e revisão de tabelas nutricionais",
-    siteName: "Tabela Nutricional ANVISA",
+    title: "Gerador de Tabela Nutricional Grátis",
+    description: SITE_DESCRIPTION,
+    siteName: SITE_NAME,
+    url: SITE_URL,
+    images: [{ url: "/social.png", width: 1200, height: 630, alt: "Tabela Nutri — gerador gratuito de tabela nutricional" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Gerador de Tabela Nutricional ANVISA",
-    description: "Calcule tabelas nutricionais com base na RDC 429/2020",
+    title: "Gerador de Tabela Nutricional Grátis",
+    description: SITE_DESCRIPTION,
+    images: ["/social.png"],
   },
   robots: {
     index: true,
@@ -54,9 +55,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <body className={`${geistSans.variable} antialiased`}>
         {children}
         <Toaster />
       </body>

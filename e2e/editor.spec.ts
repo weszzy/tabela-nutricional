@@ -493,3 +493,29 @@ test("exporta dimensões físicas, densidades e SVG seguro", async ({ page }, te
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({ path: testInfo.outputPath("exportacao-mobile.png") });
 });
+
+test("microinterações respeitam movimento reduzido e anunciam o estado da prévia", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    const previewStatus = page.locator(".preview-state");
+    await expect(previewStatus).toHaveAttribute("data-state", "waiting");
+    await expect(previewStatus).toHaveAttribute("aria-live", "polite");
+
+    const png = page.getByRole("button", { name: "Baixar PNG", exact: true });
+    const normalDurations = await png.evaluate(element => getComputedStyle(element).transitionDuration);
+    expect(normalDurations.split(",").some(duration => Number.parseFloat(duration) > 0)).toBe(true);
+
+    const horizontalTab = page.getByRole("tab", { name: "Horizontal", exact: true });
+    await horizontalTab.hover();
+    expect(await horizontalTab.evaluate(element => getComputedStyle(element).transform)).not.toBe("none");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await png.evaluate(element => getComputedStyle(element).transitionDuration)).toBe("0s");
+    expect(await horizontalTab.evaluate(element => getComputedStyle(element).transform)).toBe("none");
+
+    await page.getByLabel("Unidade").click();
+    const selectContent = page.locator('[data-slot="select-content"]');
+    await expect(selectContent).toBeVisible();
+    expect(await selectContent.evaluate(element => getComputedStyle(element).animationName)).toBe("none");
+});
