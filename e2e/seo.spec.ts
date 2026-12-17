@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const origin = "https://tabela-nutri.vercel.app";
+const origin = "https://tabela-nutricional-six.vercel.app";
 const guidePaths = ["/como-fazer-tabela-nutricional", "/rotulagem-nutricional-frontal"];
 
 test("as três páginas expõem conteúdo e metadados próprios no HTML inicial", async ({ request }) => {

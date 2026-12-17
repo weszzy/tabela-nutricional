@@ -1,4 +1,4 @@
-export const SITE_URL = "https://tabela-nutri.vercel.app";
+export const SITE_URL = "https://tabela-nutricional-six.vercel.app";
 export const SITE_NAME = "Tabela Nutri";
 export const SITE_DESCRIPTION = "Gere tabelas nutricionais gratuitas, confira a rotulagem frontal e exporte em SVG, PNG ou PDF para revisão profissional. Sem cadastro.";
 
